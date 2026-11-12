@@ -8,33 +8,51 @@ alias lg='lazygit'
 alias yz='yazi'
 
 # Shell syntax like pips and '&&' cannot be used in `de`.
+# For `exec`: if argv[1] starts with `@`, it is treated as an id-label.
+# For `up`: if argv[2] is present, it is treated as an id-label.
+# The id-label key is always `env`.
+# Specifying an id-label is optional.
 de() {
+  local env="" label=()
+  local ids
+
   case "$1" in
     up)
       shift
-      devcontainer up --workspace-folder "$PWD" "$@"
-      ;;
-
-    stop)
-      local ids
-      ids=$(docker ps -q \
-        --filter "label=devcontainer.local_folder=$PWD") || return 1
-      if [[ -n "$ids" ]]; then
-        docker stop "${(@f)ids}" || return 1
-      else
-        print "No running Dev Containers for this workspace."
+      if [[ -n "$1" && "$1" != -* ]]; then
+        env="$1"
+        shift
       fi
-      print "\nRunning containers:"
-      docker ps --format "table {{.Names}}\t{{.Image}}\t{{.Status}}"
-      ;;
 
-    "")
-      devcontainer exec --workspace-folder "$PWD" zsh
+      [[ -n "$env" ]] && label=(--id-label "env=$env")
+
+      devcontainer up \
+        --workspace-folder "$PWD" \
+        "${label[@]}" "$@"
       ;;
 
     *)
-      local cmd="${(j: :)${(q)@}}"
-      devcontainer exec --workspace-folder "$PWD" zsh -ic "$cmd"
+      if [[ "$1" == @* ]]; then
+        env="${1#@}"
+        shift
+        [[ -z "$env" ]] && {
+          print -u2 "Environment name is empty."
+          return 1
+        }
+      fi
+
+      [[ -n "$env" ]] && label=(--id-label "env=$env")
+
+      if (( $# == 0 )); then
+        devcontainer exec \
+          --workspace-folder "$PWD" \
+          "${label[@]}" zsh
+      else
+        local cmd="${(j: :)${(q)@}}"
+        devcontainer exec \
+          --workspace-folder "$PWD" \
+          "${label[@]}" zsh -ic "$cmd"
+      fi
       ;;
   esac
 }
