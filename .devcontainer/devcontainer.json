@@ -10,5 +10,9 @@
     }
   },
 
-  "postCreateCommand": "bash scripts/install-cargo-about.sh"
+  "mounts": [
+    "source=moi-target-${devcontainerId},target=${containerWorkspaceFolder}/target,type=volume"
+  ],
+
+  "postCreateCommand": "sudo chown -R vscode:vscode ${containerWorkspaceFolder}/target; bash scripts/install-cargo-about.sh"
 }
