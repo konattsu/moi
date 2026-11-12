@@ -233,6 +233,11 @@ class Desktop(SearchView, WindowsView, ControlsView, Notifications, Gtk.Applicat
             self.dismiss_bar()
         elif action == "close":
             self.close()
+        elif action == "toggle-search":
+            if self.mode or self.state.bar:
+                self.close()
+            else:
+                self.show("search")
         elif action == "search":
             self.show("search", args[1] if len(args) > 1 else "")
         elif action in ("overview", "audio", "brightness", "notifications", "session"):

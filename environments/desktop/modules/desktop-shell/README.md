@@ -19,18 +19,19 @@ Arch / HyprlandのGUI設定。UIは英語、ドキュメントは日本語とす
 
 | キー | 動作 |
 | --- | --- |
-| Super単独を離す | バーだけを表示／非表示。現在のアプリのフォーカスを維持 |
-| Super+Space | 共通検索 |
+| Super単独を離す | 検索を開く。検索やバーが開いていれば閉じる |
+| Super+Space | バーだけを表示／非表示。現在のアプリのフォーカスを維持 |
 | Super+O | ウィンドウのプレビュー一覧 |
 | Super+P | クリップボード履歴 |
 | Super+U | scratchpadを表示／非表示。空なら新規起動 |
 | Super+Shift+U | scratchpadを現在のワークスペースへタイル化 |
 | Super+Ctrl+U | フォーカス中のkittyをscratchpadへ取り込む |
-| Super+Enter | 通常のkittyをタイルで起動 |
+| Super+G | 通常のkittyをタイルで起動 |
+| Super+E | Thunarを起動 |
 | Super+H/J/K/L | フォーカスを左／下／上／右へ移動 |
 | Super+Shift+H/J/K/L | ウィンドウを移動 |
 | Super+Ctrl+H/J/K/L | サイズ変更 |
-| Super+N / M / I | 閉じる／全画面切り替え／ロック |
+| Super+C / M / R | 閉じる／全画面切り替え／ロック |
 | Super+1〜0 | ワークスペース1〜10へ移動 |
 | Super+Shift+1〜0 | ウィンドウをワークスペース1〜10へ移動 |
 | Esc / Ctrl+[ | 開いている検索・一覧・詳細を閉じる |
@@ -55,7 +56,7 @@ Waybarの標準モジュールに、同梱したGoogle Material IconsのSVGを�
 
 バーは下の2角だけを丸める。検索・一覧・通知・詳細などのフローティング表示は4角を丸める。通常のタイル枠は角丸にしない。影・ぼかし・グラデーションは使わない。
 
-音量／明るさの変更時にはバーだけを2秒表示する。Superで明示的に表示したバーはこのタイマーで閉じない。クリックすると対応する詳細や設定アプリを開く。汎用の操作パネルは設けない。
+音量／明るさの変更時にはバーだけを2秒表示する。Super+Spaceで明示的に表示したバーはこのタイマーで閉じない。クリックすると対応する詳細や設定アプリを開く。汎用の操作パネルは設けない。
 
 SVGの原本とライセンスは [files/assets/material](files/assets/material) に同梱する。[UPSTREAM.md](files/assets/material/UPSTREAM.md) に固定した取得元を記載した。描画用コピーのみテーマ生成時に着色する。
 

@@ -48,33 +48,19 @@ hl.window_rule({ match = { tag = "moi-scratch" }, opacity = string.format("%.2f 
 -- Browser gets a predictable home; other workspaces remain free.
 hl.window_rule({ match = { class = "^(zen|zen-browser)$" }, workspace = "2" })
 
--- Native modifier-only releases never open the bar after a shortcut chord.
-hl.bind("Super_L", command("bar"), { release = true })
-hl.bind("Super_R", command("bar"), { release = true })
--- The bar never captures keyboard focus. Close it after a Super chord too.
-local super_down, super_used = {}, false
-hl.on("input.keyboard.key", function(key, _, state)
-    if key == 133 or key == 134 then
-        if state == 1 then
-            if not next(super_down) then super_used = false end
-            super_down[key] = true
-        elseif state == 0 then
-            super_down[key] = nil
-            if super_used and not next(super_down) then hl.exec_cmd(controller .. "dismiss-bar") end
-        end
-    elseif state == 1 and next(super_down) then
-        super_used = true
-    end
-end)
-hl.bind("SUPER + Space", command("search"))
+-- Native modifier-only releases never open search after a shortcut chord.
+hl.bind("Super_L", command("toggle-search"), { release = true })
+hl.bind("Super_R", command("toggle-search"), { release = true })
+hl.bind("SUPER + Space", command("bar"))
 hl.bind("SUPER + O", command("overview"))
 hl.bind("SUPER + P", command("search '$'"))
 hl.bind("SUPER + U", command("toggle"))
 hl.bind("SUPER + SHIFT + U", command("tile"))
 hl.bind("SUPER + CTRL + U", command("adopt"))
-hl.bind("SUPER + I", command("lock"))
-bind("SUPER + Return", hl.dsp.exec_cmd("uwsm app -t service -- kitty"))
-bind("SUPER + N", hl.dsp.window.close())
+hl.bind("SUPER + R", command("lock"))
+bind("SUPER + G", hl.dsp.exec_cmd("uwsm app -t service -- kitty"))
+bind("SUPER + E", hl.dsp.exec_cmd("uwsm app -t service -- thunar"))
+bind("SUPER + C", hl.dsp.window.close())
 bind("SUPER + M", hl.dsp.window.fullscreen())
 for key, direction in pairs({ H = "left", J = "down", K = "up", L = "right" }) do
     bind("SUPER + " .. key, hl.dsp.focus({ direction = direction }))

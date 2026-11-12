@@ -36,35 +36,26 @@ real_dofile(source)
 dofile, os.getenv = real_dofile, real_getenv
 
 assert(binds.Super_L.flags.release and binds.Super_R.flags.release)
-assert(binds.Super_L.action.args[1]:match("desktop%.py' bar$"))
+for _, key in ipairs({ "Super_L", "Super_R" }) do
+    assert(binds[key].action.args[1]:match("desktop%.py' toggle%-search$"))
+end
+assert(binds["SUPER + Space"].action.args[1]:match(" bar$"))
+assert(binds["SUPER + R"].action.args[1]:match(" lock$"))
+assert(binds["SUPER + G"].action.args[1] == "uwsm app -t service -- kitty")
+assert(binds["SUPER + E"].action.args[1] == "uwsm app -t service -- thunar")
+assert(binds["SUPER + C"].action.path == "hl.dsp.window.close")
+for _, key in ipairs({ "SUPER + Return", "SUPER + N", "SUPER + I" }) do
+    assert(not binds[key], "Replaced shortcuts must be removed")
+end
 assert(binds["SUPER + O"].action.args[1]:match(" overview$"))
 assert(not binds["SUPER + Y"], "The old floating shortcut must be removed")
 assert(animations[1].enabled == false and animations[2].enabled == false, "Reduced motion must disable both animation branches")
 assert(rules[1].match.class == "^kitty$" and rules[1].tile, "Regular terminals must start tiled")
 
-local key = hooks["input.keyboard.key"]
-key(133, 0, 1)
-key(133, 0, 0)
-assert(#commands == 0, "A bare release is handled only by the native modifier binding")
-key(133, 0, 1)
-key(65, 0, 1) -- Super+Space
-key(65, 0, 0)
-assert(#commands == 0, "Do not dismiss on chord press")
-key(133, 0, 0)
-assert(#commands == 1 and commands[1]:match(" dismiss%-bar$"))
+assert(not hooks["input.keyboard.key"], "Releasing a Super chord must leave the bar visible")
 
-commands = {}
-key(133, 0, 1)
-key(134, 0, 1)
-key(32, 0, 1)
-key(133, 0, 0)
-assert(#commands == 0, "Keep tracking the remaining Super key")
-key(134, 0, 0)
-assert(#commands == 1)
-
-commands = {}
 hooks["window.open"]({ class = "zen", address = "0xdef" })
 assert(#commands == 0)
 hooks["window.open"]({ class = "kitty", address = "0xabc" })
 assert(#commands == 1 and commands[1]:match("normal%-opened '0xabc'$"))
-print("PASS: native bar binds, chord release, both Super keys, terminal mapping, reduced motion")
+print("PASS: search and bar binds, application shortcuts, both Super keys, terminal mapping, reduced motion")

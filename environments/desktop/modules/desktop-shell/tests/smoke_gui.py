@@ -108,7 +108,7 @@ def main():
                 app.state.toggle()
                 app.sync_bar()
                 spin()
-                assert app.state.open and not app.overlay.get_visible(), "Super must reveal only the bar"
+                assert app.state.open and not app.overlay.get_visible(), "Super+Space must reveal only the bar"
                 app.flash()
                 spin()
                 assert app.state.open
@@ -121,8 +121,24 @@ def main():
                 surface = palette(json.loads((source / "config/theme.json").read_text()))["surface"]
                 expected = tuple(int(surface[i:i+2], 16) for i in (1, 3, 5))
                 assert actual == expected, ("Waybar must actually render, not merely keep its process alive", actual, expected)
-                app.dismiss_bar()
-                app.show("search")
+                class CommandLine:
+                    def get_arguments(self):
+                        return ["desktop.py", "toggle-search"]
+
+                def super_release():
+                    assert app.do_command_line(CommandLine()) == 0
+                    spin()
+
+                super_release()
+                assert not app.state.bar and not app.overlay.get_visible(), "Super must close an open bar"
+                super_release()
+                assert app.mode == "search" and app.overlay.get_visible(), "Super must open search when closed"
+                super_release()
+                assert not app.mode and not app.overlay.get_visible(), "Super must close search"
+                app.flash()
+                super_release()
+                assert not app.state.bar and not app.overlay.get_visible(), "Super must also dismiss a temporary bar"
+                super_release()
                 spin()
                 assert app.content.get_allocated_width() <= width, "Search must fit the logical screen"
                 assert not app.results.get_children(), "An empty query must show no candidates"

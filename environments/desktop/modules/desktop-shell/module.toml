@@ -5,7 +5,7 @@ note = ["Waybar/swaync/fcitx5/hypridleの重複起動を外す。適用時は実
 
 [packages]
 pacman = [
-    "hyprland", "uwsm", "kitty", "waybar", "gtk3", "gtk-layer-shell", "python", "python-gobject",
+    "hyprland", "uwsm", "kitty", "thunar", "waybar", "gtk3", "gtk-layer-shell", "python", "python-gobject",
     "python-cairo", "wl-clipboard", "cliphist", "wireplumber", "brightnessctl",
     "networkmanager", "blueman", "pavucontrol", "xdg-utils", "fcitx5", "fcitx5-mozc",
     "fcitx5-gtk", "fcitx5-qt", "hyprlock", "hypridle", "hyprpolkitagent", "swaybg", "librsvg", "grim", "ttf-ibm-plex"
