@@ -1,6 +1,6 @@
 #:schema ../../../../schemas/module.schema.json
 name = "desktop-shell"
-depends_on = ["udev-gothic"]
+depends_on = ["udev-gothic", "nvim"]
 note = ["Waybar/swaync/fcitx5/hypridleの重複起動を外す。適用時は実行中のUIサービスだけを再起動する。詳細はdesktop-shell/README.md。"]
 
 [packages]
@@ -333,6 +333,12 @@ kind = "file"
 when = { distro = ["arch"] }
 src = "files/config/kitty.conf"
 dst = "~/.config/kitty/kitty.conf"
+
+[[operations]]
+kind = "file"
+when = { distro = ["arch"] }
+src = "files/config/kitty-scrollback.lua"
+dst = "~/.config/kitty/scrollback.lua"
 
 [[operations]]
 kind = "file"

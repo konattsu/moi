@@ -68,7 +68,29 @@ SVGの原本とライセンスは [files/assets/material](files/assets/material)
 
 現在は表示・取り込み・タイル化・通常terminalのフォーカス処理の前に、内部とクライアント双方を0へ戻す。新規kittyには `--start-as normal` を指定し、scratchpadの起動ルールでも最大化要求を抑止する。報告された状態から **1024×640、位置128,24** に戻る回帰テストを用意した。
 
-取り込みでは旧scratchpadに終了要求を出す。終了しなければ処理を中止する。Vimを使う出力閲覧は追加しない。カーソル色は白を維持する。通常のkittyのコピー・貼り付け・URL／パスのヒント操作は残す。
+取り込みでは旧scratchpadに終了要求を出す。終了しなければ処理を中止する。カーソル色は白を維持する。通常のkittyのコピー・貼り付け・URL／パスのヒント操作は残す。
+
+## kittyとスクロールバック
+
+kitty設定はdesktopだけで配置する。フォントは`udev-gothic` moduleで導入する`UDEV Gothic 35NF`、サイズは12。太字・斜体は同梱の各書体を自動選択する。履歴は20,000行を保持する。
+
+Ctrl+Shift+Hで画面とスクロールバックをNeovimの専用overlayに開く。通常のNeovim設定・プラグインを読み込まず、最新行から閲覧する。`nvim` moduleを依存に含め、moiで導入した`~/.local/bin/nvim`を使う。コピーには既存の`wl-clipboard`を使う。
+
+| 操作 | 動作 |
+| --- | --- |
+| h/j/k/l、Ctrl+U / Ctrl+D | 移動・半画面スクロール |
+| gg / G | 履歴の先頭／末尾 |
+| /文字列、n / N | 検索・次／前の一致 |
+| v / V、移動してy | 文字／行を選択してクリップボードへコピー |
+| yy | 現在行をクリップボードへコピー |
+| Esc | 選択中なら選択解除、通常モードなら閉じる |
+| 元の端末でCtrl+Shift+P | クリップボードを貼り付け |
+
+閲覧バッファは編集不可。コピー後も画面に残るので、Escで閉じてから貼り付ける。通常モードのqでも閉じられるが、keydでqをltuへ割り当てている場合は変換+qを使う。
+
+[kitty標準のlaunch機能](https://sw.kovidgoyal.net/kitty/launch/)で履歴をプレーンテキストとして渡す。元の出力色・画像は引き継がず、文字の閲覧・検索・コピーに使う。kitty-scrollback.nvimやremote controlの有効化は不要。
+
+devcontainerのテストでは実際のNeovimで標準入力の読み込み・移動・検索・編集不可を確認し、クリップボードは代替のコピー先で文字列を検証する。実機Waylandでのクリップボード保持・貼り付けと、kitty内でoverlayを開く操作はapply後に確認する。
 
 ## 適用
 
@@ -79,7 +101,7 @@ moi -e desktop --source "file://$PWD" plan desktop-shell
 moi -e desktop --source "file://$PWD" apply desktop-shell
 ```
 
-既存のWaybar、swaync/dunst、Fcitx5、hypridle、壁紙の重複起動を外す。`udev-gothic` も依存として対象になる。設定は `~/.config` と `~/.zshrc` の専用blockへ配置する。フォントは既存moduleの配置先を使う。
+既存のWaybar、swaync/dunst、Fcitx5、hypridle、壁紙の重複起動を外す。`udev-gothic` と `nvim` も依存として対象になる。設定は `~/.config` と `~/.zshrc` の専用blockへ配置する。フォントは既存moduleの配置先を使う。
 
 適用時はユーザーサービスの定義を再読込し、**すでに実行中の `moi-desktop.service` だけを再起動**する。停止中なら起動しない。作業用terminalとアプリはUWSMの別unitなので、UIの再起動で終了させない。Hyprlandの設定変更も含むため、初回導入では新しいセッションで確認する。
 
