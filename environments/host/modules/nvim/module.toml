@@ -1,6 +1,6 @@
 #:schema ../../../../schemas/module.schema.json
 name = "nvim"
-depends_on = ["core", "node", "fd", "win32yank", "github-cli"]
+depends_on = ["core", "node", "fd", "github-cli"]
 
 
 [packages]
