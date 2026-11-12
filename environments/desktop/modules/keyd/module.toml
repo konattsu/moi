@@ -1,0 +1,11 @@
+#:schema ../../../../schemas/module.schema.json
+name = "keyd"
+
+[packages]
+pacman = ["keyd"]
+
+[[operations]]
+kind = "shell"
+when = { distro = ["arch"] }
+check = "bash files/setup.sh check"
+run = "bash files/setup.sh apply"
