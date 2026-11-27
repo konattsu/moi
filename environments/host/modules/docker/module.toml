@@ -5,7 +5,7 @@ note = ["Run `sudo usermod -aG docker $USER` to add your user to the docker grou
 
 
 [packages]
-pacman = ["docker"]
+pacman = ["docker", "docker-compose", "docker-buildx"]
 
 
 [[operations]]
