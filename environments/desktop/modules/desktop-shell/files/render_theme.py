@@ -34,7 +34,13 @@ def render(destination, profile_destination=None, root=None):
             0 <= scratch["top"] <= 160 and .5 <= scratch["opacity"] <= 1):
         raise ValueError("Invalid scratchpad geometry or opacity")
     reduced = "true" if settings.get("reduced_motion", False) else "false"
+    touchpad = settings["touchpad"]
+    if not touchpad["name"] or not (-1 <= touchpad["sensitivity"] <= 1 and
+                                   0 < touchpad["scroll_factor"] <= 10):
+        raise ValueError("Invalid touchpad name, sensitivity or scroll factor")
     write_output(destination / "settings.lua", "return { keyboard_layout = " + json.dumps(layout) +
+                 ', touchpad_name = ' + json.dumps(touchpad["name"]) +
+                 f', touchpad_sensitivity = {touchpad["sensitivity"]}, touchpad_scroll_factor = {touchpad["scroll_factor"]}' +
                  f', scratch_width = {scratch["width"]}, scratch_height = {scratch["height"]}, ' +
                  f'scratch_top = {scratch["top"]}, scratch_opacity = {scratch["opacity"]}, reduced_motion = {reduced}' + " }\n")
     profile = (root / "config/fcitx-profile").read_text()
@@ -52,10 +58,10 @@ def render(destination, profile_destination=None, root=None):
             raise ValueError("Unresolved theme token in " + name)
         write_output(destination / name, content)
     ET.register_namespace("", "http://www.w3.org/2000/svg")
-    for source in sorted((root / "assets/material").glob("*.svg")):
+    for source in sorted((root / "assets").glob("*/*.svg")):
         svg = ET.fromstring(source.read_text())
         svg.set("fill", theme["warning"] if source.stem == "battery_alert" else theme["foreground"])
-        svg.insert(0, ET.Comment("Moi: generated fill colour; original and Apache license are in assets/material."))
+        svg.insert(0, ET.Comment("Moi: generated fill colour; original is in assets/" + source.parent.name + "."))
         write_output(destination / "icons" / source.name, ET.tostring(svg, encoding="unicode"))
     substitutions = {
         "@icons@": str(destination.resolve() / "icons"),
@@ -72,4 +78,5 @@ def render(destination, profile_destination=None, root=None):
                 value = value.replace(token, replacement)
         return value
     bar = expand(json.loads((root / "config/waybar.json").read_text()))
+    bar["start_hidden"] = not settings.get("bar_pinned", True)
     write_output(destination / "waybar.json", json.dumps(bar, ensure_ascii=False, indent=2) + "\n")

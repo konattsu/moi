@@ -11,6 +11,7 @@ import uuid
 
 
 ROOT = Path(__file__).resolve().parent
+BRIGHTNESS_MIN = 5
 
 
 def run(*args, data=None):
@@ -35,10 +36,40 @@ def dispatch(expression):
         raise RuntimeError(result.strip())
 
 
+def shortcut_rows():
+    """Read active bindings so local overrides and generated chords stay visible."""
+    rows = []
+    for binding in hypr_json("binds"):
+        mask = binding.get("modmask", 0)
+        key = binding.get("key") or f"code:{binding.get('keycode', 0)}"
+        if not mask & 64 and key not in ("Super_L", "Super_R"):
+            continue
+        modifiers = [name for bit, name in ((64, "Super"), (4, "Ctrl"), (8, "Alt"),
+                                          (1, "Shift"), (32, "Mod3"), (128, "Mod5"))
+                     if mask & bit]
+        chord = " + ".join([*modifiers, key])
+        if binding.get("release"):
+            chord += " (release)"
+        description = binding.get("description") or " ".join(
+            str(binding.get(field, "")) for field in ("dispatcher", "arg")).strip() or "Custom action"
+        if binding.get("submap"):
+            description += " · " + binding["submap"]
+        rows.append({"keys": chord, "description": description})
+    return sorted(rows, key=lambda row: (row["keys"].casefold(), row["description"].casefold()))
+
+
 def selector(address):
     if not re.fullmatch(r"0x[0-9a-fA-F]+", address):
         raise ValueError("Invalid window address")
     return json.dumps("address:" + address)
+
+
+def close_zen(address):
+    target = selector(address)
+    # The confirmation layer can take focus; never close the new active window.
+    if any(window.get("address") == address and window.get("class") in ("zen", "zen-browser")
+           for window in hypr_json("clients")):
+        dispatch("hl.dsp.window.close({window=" + target + "})")
 
 
 def application_name(class_name):
@@ -97,6 +128,8 @@ def activate(row, app_lookup):
     elif row["kind"] == "window":
         hide_scratchpad()
         dispatch("hl.dsp.focus({window=" + selector(row["value"]) + "})")
+    elif row["kind"] == "workspace":
+        focus_workspace(row["value"])
     elif row["kind"] == "clip":
         data = run("cliphist", "decode", data=row["value"].encode())
         run("wl-copy", data=data)
@@ -109,9 +142,9 @@ def activate(row, app_lookup):
 class BarState:
     """A pinned bar and a temporary OSD share visibility without stealing focus."""
 
-    def __init__(self):
-        self.open = False
-        self.bar = False
+    def __init__(self, pinned=False):
+        self.pinned = pinned
+        self.open = self.bar = pinned
         self.generation = 0
 
     def show(self):
@@ -119,13 +152,12 @@ class BarState:
         self.generation += 1
 
     def toggle(self):
-        if self.open:
-            self.close()
-        else:
-            self.show()
+        self.pinned = not self.bar
+        self.open = self.bar = self.pinned
+        self.generation += 1
 
     def close(self):
-        self.open = self.bar = False
+        self.open = self.bar = self.pinned
         self.generation += 1
 
     def flash(self):
@@ -136,6 +168,70 @@ class BarState:
     def expire(self, generation):
         if generation == self.generation and not self.open:
             self.bar = False
+
+
+def workspace_selector(workspace):
+    if not isinstance(workspace, int) or isinstance(workspace, bool) or workspace < 1:
+        raise ValueError("Invalid workspace ID")
+    return str(workspace)
+
+
+def focus_workspace(workspace):
+    target = workspace_selector(workspace)
+    hide_scratchpad()
+    dispatch("hl.dsp.focus({workspace=" + target + "})")
+
+
+def move_to_workspace(address, workspace, follow=True):
+    target = workspace_selector(workspace)
+    dispatch("hl.dsp.window.move({window=" + selector(address) + ",workspace=" + target +
+             ",follow=" + ("true" if follow else "false") + "})")
+
+
+def workspace_snapshot():
+    source = hypr_json("activewindow")
+    address = source.get("address") if source.get("workspace", {}).get("id", 0) > 0 else None
+    return workspace_cards(hypr_json("workspaces"), hypr_json("clients"),
+                           hypr_json("activeworkspace")), address
+
+
+def workspace_cards(workspaces, windows, active):
+    """Keep empty destinations selectable without assigning terminal roles."""
+    cards = {i: {"id": i, "name": str(i), "windows": [], "active": i == active.get("id")}
+             for i in range(1, 11)}
+    for workspace in workspaces:
+        identity = workspace["id"]
+        if identity > 0:
+            cards[identity] = {"id": identity, "name": workspace.get("name", str(identity)),
+                               "windows": [], "active": identity == active.get("id")}
+    for window in windows:
+        identity = window.get("workspace", {}).get("id", 0)
+        if identity > 0:
+            if identity not in cards:
+                cards[identity] = {"id": identity, "name": window["workspace"].get("name", str(identity)),
+                                   "windows": [], "active": identity == active.get("id")}
+            cards[identity]["windows"].append(window)
+    return [cards[i] for i in sorted(cards)]
+
+
+def window_tiles(windows, width, height):
+    """Fit the window arrangement into a workspace thumbnail, including floats."""
+    if not windows:
+        return []
+    rectangles = []
+    for index, window in enumerate(windows):
+        x, y = window.get("at", [index * 200, 0])
+        w, h = window.get("size", [200, 160])
+        rectangles.append((window, x, y, max(1, w), max(1, h)))
+    left = min(r[1] for r in rectangles)
+    top = min(r[2] for r in rectangles)
+    span_x = max(r[1] + r[3] for r in rectangles) - left
+    span_y = max(r[2] + r[4] for r in rectangles) - top
+    scale = min(width / span_x, height / span_y)
+    offset_x, offset_y = (width - span_x * scale) / 2, (height - span_y * scale) / 2
+    return [(window, round(offset_x + (x - left) * scale), round(offset_y + (y - top) * scale),
+             max(1, int(w * scale) - 2), max(1, int(h * scale) - 2))
+            for window, x, y, w, h in rectangles]
 
 
 class Scratchpad:
@@ -293,12 +389,14 @@ def capture_preview(window):
 
 
 def control(action):
+    if action in ("brightness-up", "brightness-down"):
+        run("brightnessctl", "--class=backlight", "--min-value=" + str(brightness_minimum()),
+            "set", "5%+" if action == "brightness-up" else "5%-")
+        return
     commands = {
         "volume-up": ("wpctl", "set-volume", "-l", "1", "@DEFAULT_AUDIO_SINK@", "5%+"),
         "volume-down": ("wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", "5%-"),
         "mute": ("wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"),
-        "brightness-up": ("brightnessctl", "set", "5%+"),
-        "brightness-down": ("brightnessctl", "set", "5%-"),
     }
     run(*commands[action])
 
@@ -309,17 +407,24 @@ def get_level(kind):
         if not match:
             raise ValueError("The audio device did not report its volume.")
         return min(100, round(float(match[1]) * 100))
-    current = int(run("brightnessctl", "get"))
-    maximum = int(run("brightnessctl", "max"))
+    current = int(run("brightnessctl", "--class=backlight", "get"))
+    maximum = int(run("brightnessctl", "--class=backlight", "max"))
     return round(current / maximum * 100)
 
 
+def brightness_minimum():
+    # brightnessctl's --min-value is a raw device value, not a percentage.
+    import math
+    maximum = int(run("brightnessctl", "--class=backlight", "max"))
+    return max(1, math.ceil(maximum * BRIGHTNESS_MIN / 100))
+
+
 def set_level(kind, value):
-    value = max(0 if kind == "audio" else 1, min(100, round(value)))
+    value = max(0 if kind == "audio" else BRIGHTNESS_MIN, min(100, round(value)))
     if kind == "audio":
         run("wpctl", "set-volume", "-l", "1", "@DEFAULT_AUDIO_SINK@", str(value) + "%")
     else:
-        run("brightnessctl", "set", str(value) + "%")
+        run("brightnessctl", "--class=backlight", "--min-value=" + str(brightness_minimum()), "set", str(value) + "%")
 
 
 def write_output(path, content):

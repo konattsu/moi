@@ -72,7 +72,17 @@ def main():
                     {"address": "0xdef", "title": "Research — Zen", "class": "zen", "workspace": {"name": "2", "id": 2}},
                     {"address": "0xaaa", "title": "Development server", "class": "kitty", "workspace": {"name": "1", "id": 1}},
                 ]
-                backend.hypr_json = lambda _: fixtures
+                def fixture_query(what):
+                    if what == "activewindow":
+                        assert app is not None and not app.overlay.get_visible(), "Capture the source before the layer takes focus"
+                    return {"clients": fixtures,
+                            "binds": [{"modmask": 64, "key": "B", "description": "Toggle touchpad"},
+                                      {"modmask": 64, "key": "slash", "description": "Keyboard shortcuts"},
+                                      *[{"modmask": 65, "key": str(i), "description": f"Move window to workspace {i}"}
+                                        for i in range(1, 31)]],
+                            "workspaces": [{"id": 1, "name": "1"}, {"id": 2, "name": "2"}],
+                            "activeworkspace": {"id": 1}, "activewindow": fixtures[0]}[what]
+                backend.hypr_json = fixture_query
                 backend.get_level = lambda _: 42
                 spec = importlib.util.spec_from_file_location("desktop", FILES / "desktop.py")
                 module = importlib.util.module_from_spec(spec)
@@ -105,10 +115,35 @@ def main():
 
                 spin(1.2)
                 assert app.bar.poll() is None
+                # Open a real tiled client before toggling the layer surface.
+                client = Gtk.Window(title="moi-bar-reservation")
+                client.show_all()
+                def client_top():
+                    ipc = next((root / "runtime").glob("sway-ipc.*.sock"))
+                    tree = json.loads(subprocess.check_output(["swaymsg", "-s", str(ipc), "-t", "get_tree", "-r"]))
+                    def find(node):
+                        if node.get("name") == "moi-bar-reservation":
+                            return node["rect"]["y"]
+                        for child in node.get("nodes", []) + node.get("floating_nodes", []):
+                            result = find(child)
+                            if result is not None:
+                                return result
+                    return find(tree)
+                spin()
+                reserved_top = client_top()
+                assert reserved_top >= 34, "The bar must reserve room above an existing window"
+                assert app.state.pinned and app.state.bar, "The bar must start visible"
+                app.state.toggle()
+                app.sync_bar()
+                spin()
+                assert not app.state.bar, "Super+Space must hide the permanent bar"
+                assert client_top() < reserved_top, "Hiding the bar must release its reserved area"
                 app.state.toggle()
                 app.sync_bar()
                 spin()
                 assert app.state.open and not app.overlay.get_visible(), "Super+Space must reveal only the bar"
+                assert client_top() == reserved_top, "Showing the bar must move existing tiled windows out of the way"
+                client.destroy()
                 app.flash()
                 spin()
                 assert app.state.open
@@ -130,11 +165,14 @@ def main():
                     spin()
 
                 super_release()
-                assert not app.state.bar and not app.overlay.get_visible(), "Super must close an open bar"
+                assert app.mode == "search" and app.state.bar, "A permanent bar must not prevent search"
+                super_release()
+                assert not app.mode and app.state.bar, "Closing search must keep the permanent bar"
                 super_release()
                 assert app.mode == "search" and app.overlay.get_visible(), "Super must open search when closed"
                 super_release()
                 assert not app.mode and not app.overlay.get_visible(), "Super must close search"
+                app.state.toggle()
                 app.flash()
                 super_release()
                 assert not app.state.bar and not app.overlay.get_visible(), "Super must also dismiss a temporary bar"
@@ -144,6 +182,8 @@ def main():
                 assert not app.results.get_children(), "An empty query must show no candidates"
                 assert not app.scroll.get_visible()
                 assert not visible_text(app.content), "Empty search must not contain instruction labels"
+                border = app.content.get_style_context().get_border_color(Gtk.StateFlags.NORMAL)
+                assert tuple(round(channel * 255) for channel in (border.red, border.green, border.blue)) == (235, 70, 130), "Search border must be #EB4682"
                 screenshot("search-empty")
                 app.entry.set_text("%")
                 spin(.3)
@@ -166,6 +206,7 @@ def main():
                 assert not app.results.get_children() and not app.scroll.get_visible()
                 app.show("overview")
                 spin(.5)
+                assert not app.content.get_style_context().has_class("search-surface"), "Search border must not leak into overview"
                 assert len(app.grid.get_children()) == 3
                 assert app.content.get_allocated_width() <= width, "Overview must fit the logical screen"
                 assert app.content.get_allocated_height() + app.content.get_margin_top() <= height, "Overview must fit vertically"
@@ -200,9 +241,165 @@ def main():
                 spin(.4)
                 assert len(app.grid.get_children()) == 1, "Typing while loading must not discard the window list"
                 backend.hypr_json = query
+                app.show("workspaces")
+                spin(.4)
+                assert len(app.grid.get_children()) == 10, "Empty workspaces must remain selectable"
+                assert app.grid.get_selected_children()[0].item["value"] == 1
+                assert app.content.get_allocated_width() <= width
+                assert app.content.get_allocated_height() + app.content.get_margin_top() <= height
+                screenshot("workspaces")
+                # This headless seat has no physical keyboard. Give the virtual
+                # device time to enter the newly mapped layer before sending keys.
+                keyboard = subprocess.Popen(["wtype", "-s", "150", "-k", "Right", "-s", "150"])
+                spin(.5)
+                assert keyboard.wait(timeout=2) == 0
+                selected_workspace = app.grid.get_selected_children()[0].item["value"]
+                assert selected_workspace == 2, ("Arrow keys must work from the filter", selected_workspace,
+                                                  app.entry.has_focus(), app.overlay.is_active())
+                moved = []
+                move = backend.move_to_workspace
+                backend.move_to_workspace = lambda *args: moved.append(args)
+                keyboard = subprocess.Popen(["wtype", "-s", "150", "-M", "ctrl", "-k", "Return", "-m", "ctrl", "-s", "150"])
+                spin(.5)
+                assert keyboard.wait(timeout=2) == 0
+                assert moved == [("0xabc", 2, False)], "Move the original window, without following"
+                backend.move_to_workspace = move
+                assert not app.overlay.get_visible()
+                app.show("workspaces")
+                spin(.3)
+                app.entry.set_text("Research")
+                spin(.2)
+                assert len(app.grid.get_children()) == 1
+                assert app.grid.get_child_at_index(0).item["value"] == 2
+                app.entry.set_text("no matching workspace")
+                spin(.2)
+                assert not app.grid.get_children()
+                app.close()
+                app.show("workspaces")
+                spin(.3)
+                backend.move_to_workspace = lambda *args: moved.append(args)
+                keyboard = subprocess.Popen(["wtype", "-s", "150", "-M", "ctrl", "l", "-m", "ctrl",
+                                             "-M", "shift", "-k", "Return", "-m", "shift", "-s", "150"])
+                spin(.5)
+                assert keyboard.wait(timeout=2) == 0
+                assert moved[-1] == ("0xabc", 2, True), "Ctrl+L selects and Shift+Enter moves with follow"
+                backend.move_to_workspace = move
+                focused = []
+                focus = backend.focus_workspace
+                backend.focus_workspace = lambda workspace: focused.append(workspace)
+                app.show("workspaces")
+                spin(.3)
+                keyboard = subprocess.Popen(["wtype", "-s", "150", "-k", "Return", "-s", "150"])
+                spin(.5)
+                assert keyboard.wait(timeout=2) == 0
+                assert focused == [1], "Enter must activate the selected workspace"
+                backend.focus_workspace = focus
                 app.show("audio")
                 spin()
                 screenshot("sound")
+                app.close()
+                spin()
+
+                class ShortcutsCommand:
+                    def get_arguments(self):
+                        return ["desktop.py", "shortcuts"]
+
+                assert app.do_command_line(ShortcutsCommand()) == 0
+                spin()
+                # This headless seat has no keyboard between wtype processes;
+                # check GTK's target here and actual key delivery below.
+                assert app.mode == "shortcuts" and app.overlay.get_focus() is app.entry
+                assert len(app.shortcut_list.get_children()) == 32
+                assert app.content.get_allocated_width() <= width
+                assert app.content.get_allocated_height() + app.content.get_margin_top() <= height
+                screenshot("shortcuts")
+                keyboard = subprocess.Popen(["wtype", "-s", "150", "-k", "Page_Down", "-s", "150"])
+                spin(.5)
+                assert keyboard.wait(timeout=2) == 0
+                assert app.shortcut_scroll.get_vadjustment().get_value() > 0
+                keyboard = subprocess.Popen(["wtype", "-s", "150", "touchpad", "-s", "150"])
+                spin(.5)
+                assert keyboard.wait(timeout=2) == 0
+                visible = [row for row in app.shortcut_list.get_children() if row.get_child_visible()]
+                assert len(visible) == 1 and "touchpad" in visible[0].search_text
+                screenshot("shortcuts-filtered")
+                app.entry.set_text("no such shortcut")
+                spin()
+                assert "No matching shortcuts" in visible_text(app.content)
+                assert app.do_command_line(ShortcutsCommand()) == 0
+                assert not app.overlay.get_visible()
+                query = backend.hypr_json
+                def unavailable(_):
+                    raise OSError("No compositor IPC")
+                backend.hypr_json = unavailable
+                app.show("shortcuts")
+                spin()
+                assert "Unable to load shortcuts" in visible_text(app.content)
+                app.entry.set_text("touchpad")
+                spin()
+                assert "Unable to load shortcuts" in visible_text(app.content)
+                backend.hypr_json = query
+                app.close()
+
+                # Real keyboard input must cancel by default and confirm only explicitly.
+                # Keep a keyboard attached as on a desktop; each short-lived
+                # wtype otherwise removes the seat's last keyboard on exit.
+                confirmation_keyboard = app.child("wtype", "-s", "300000")
+                spin()
+                closed = []
+                close_zen = backend.close_zen
+                backend.close_zen = lambda address: closed.append(address)
+                for key in ("Return", "n", "Escape", "y"):
+                    app.confirm_zen_close("0xdef")
+                    spin()
+                    assert "Close this window?" in visible_text(app.content)
+                    assert "Zen Browser" in visible_text(app.content)
+                    assert app.overlay.get_visible()
+                    allocation = app.content.get_allocation()
+                    assert abs(2 * allocation.x + allocation.width - app.overlay.get_allocated_width()) <= 2, "Confirmation must be horizontally centered"
+                    assert abs(2 * allocation.y + allocation.height - app.overlay.get_allocated_height()) <= 2, "Confirmation must be vertically centered"
+                    assert allocation.width <= width - 48 and allocation.height <= height - 48
+                    assert app.overlay.get_focus().get_accessible().get_name() == "Cancel", "Cancel must have initial focus"
+                    if key == "Return":
+                        screenshot("zen-close-confirmation")
+                    keyboard = subprocess.Popen(["wtype", "-s", "150", "-k", key, "-s", "150"])
+                    spin(.5)
+                    assert keyboard.wait(timeout=2) == 0
+                    assert not app.overlay.get_visible(), ("Confirmation must respond to keyboard", key)
+                    assert closed == (["0xdef"] if key == "y" else []), (key, closed)
+                app.confirm_zen_close("0xdef")
+                spin()
+                keyboard = subprocess.Popen(["wtype", "-s", "150", "-k", "Tab", "-s", "150"])
+                spin(.5)
+                assert keyboard.wait(timeout=2) == 0
+                assert app.overlay.get_focus() == app.zen_close_button, "Tab must select Close after Cancel"
+                assert app.overlay.get_focus_visible(), "Keyboard selection must be visible"
+                keyboard = subprocess.Popen(["wtype", "-s", "150", "-M", "shift", "-k", "Tab", "-m", "shift", "-s", "150"])
+                spin(.5)
+                assert keyboard.wait(timeout=2) == 0
+                assert app.overlay.get_focus() == app.zen_cancel_button, "Shift+Tab must return to Cancel"
+                keyboard = subprocess.Popen(["wtype", "-s", "150", "-k", "Right", "-s", "150"])
+                spin(.5)
+                assert keyboard.wait(timeout=2) == 0
+                assert app.overlay.get_focus() == app.zen_close_button, "Right must select Close"
+                screenshot("zen-close-focused")
+                keyboard = subprocess.Popen(["wtype", "-s", "150", "-k", "Return", "-s", "150"])
+                spin(.5)
+                assert keyboard.wait(timeout=2) == 0
+                assert closed == ["0xdef", "0xdef"] and not app.overlay.get_visible()
+                app.confirm_zen_close("0xdef")
+                app.close()
+                app.confirm_zen_close("0xaaa")
+                app.zen_close_button.clicked()
+                spin()
+                assert closed == ["0xdef", "0xdef", "0xaaa"], "A new prompt must replace the previous target"
+                backend.close_zen = close_zen
+                confirmation_keyboard.terminate()
+                confirmation_keyboard.wait(timeout=2)
+                app.show("audio")
+                spin()
+                assert app.content.get_valign() == Gtk.Align.START
+                assert not app.content.get_style_context().has_class("confirm-surface")
                 app.close()
 
                 # Exercise the actual exported notification API via the session bus.
@@ -231,7 +428,7 @@ def main():
                 spin()
                 assert json.loads((app.runtime / "notifications.json").read_text())["count"] == 0
                 app.close()
-                print("PASS: bar without modal panel, empty search, Ctrl+[, search, overview, level control, notification DBus/progress/expiry")
+                print("PASS: pinned bar/search, shortcuts filter/scroll/toggle/IPC failure, Zen close Y/N/Esc/Enter/target replacement, workspace arrows/Ctrl+L/Enter/move/filter, overview previews, notification DBus/progress/expiry")
             finally:
                 if app:
                     app.shutdown()

@@ -8,7 +8,9 @@ pacman = [
     "hyprland", "uwsm", "kitty", "thunar", "waybar", "gtk3", "gtk-layer-shell", "python", "python-gobject",
     "python-cairo", "wl-clipboard", "cliphist", "wireplumber", "brightnessctl",
     "networkmanager", "blueman", "pavucontrol", "xdg-utils", "fcitx5", "fcitx5-mozc",
-    "fcitx5-gtk", "fcitx5-qt", "hyprlock", "hypridle", "hyprpolkitagent", "swaybg", "librsvg", "grim", "ttf-ibm-plex"
+    "fcitx5-gtk", "fcitx5-qt", "hyprlock", "hypridle", "hyprpolkitagent", "swaybg", "librsvg", "grim", "ttf-ibm-plex",
+    "noto-fonts", "noto-fonts-cjk", "fontconfig", "glib2", "gsettings-desktop-schemas",
+    "xdg-desktop-portal", "xdg-desktop-portal-hyprland", "xdg-desktop-portal-gtk"
 ]
 
 [[operations]]
@@ -76,6 +78,12 @@ kind = "file"
 when = { distro = ["arch"] }
 src = "files/status.py"
 dst = "~/.config/moi-desktop/status.py"
+
+[[operations]]
+kind = "file"
+when = { distro = ["arch"] }
+src = "files/assets/input/fcitx_mozc_hiragana.svg"
+dst = "~/.config/moi-desktop/assets/input/fcitx_mozc_hiragana.svg"
 
 [[operations]]
 kind = "file"
@@ -323,6 +331,20 @@ when = { distro = ["arch"] }
 run = 'python3 "$HOME/.config/moi-desktop/backend.py" render "$HOME/.config/moi-desktop/generated" "$HOME/.config/fcitx5/profile"'
 
 [[operations]]
+kind = "shell"
+when = { distro = ["arch"] }
+run = '''
+icon_dir="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor"
+mkdir -p "$icon_dir/scalable/apps"
+for icon in fcitx_mozc fcitx_mozc_hiragana; do
+    for prefix in '' org.fcitx.Fcitx5.; do
+        cp "$HOME/.config/moi-desktop/generated/icons/fcitx_mozc_hiragana.svg" "$icon_dir/scalable/apps/$prefix$icon.svg"
+    done
+done
+gtk-update-icon-cache -f -t "$icon_dir"
+'''
+
+[[operations]]
 kind = "file"
 when = { distro = ["arch"] }
 src = "files/config/hyprland.lua"
@@ -355,8 +377,38 @@ dst = "~/.config/fcitx5/conf/mozc.conf"
 [[operations]]
 kind = "file"
 when = { distro = ["arch"] }
+src = "files/config/fcitx-classicui.conf"
+dst = "~/.config/fcitx5/conf/classicui.conf"
+
+[[operations]]
+kind = "file"
+when = { distro = ["arch"] }
 src = "files/config/gtk-settings.ini"
 dst = "~/.config/gtk-3.0/settings.ini"
+
+[[operations]]
+kind = "file"
+when = { distro = ["arch"] }
+src = "files/config/gtk-settings.ini"
+dst = "~/.config/gtk-4.0/settings.ini"
+
+[[operations]]
+kind = "file"
+when = { distro = ["arch"] }
+src = "files/config/hyprland-portals.conf"
+dst = "~/.config/xdg-desktop-portal/hyprland-portals.conf"
+
+[[operations]]
+kind = "file"
+when = { distro = ["arch"] }
+src = "files/config/64-moi-japanese.conf"
+dst = "~/.config/fontconfig/conf.d/64-moi-japanese.conf"
+
+[[operations]]
+kind = "shell"
+when = { distro = ["arch"] }
+check = "test \"$(gsettings get org.gnome.desktop.interface color-scheme)\" = \"'prefer-dark'\""
+run = "gsettings set org.gnome.desktop.interface color-scheme prefer-dark"
 
 [[operations]]
 kind = "file"

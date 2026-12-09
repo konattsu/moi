@@ -73,7 +73,76 @@ class SearchTests(unittest.TestCase):
                 self.assertEqual({row["kind"] for row in rows}, {expected})
 
 
+class ShortcutTests(unittest.TestCase):
+    def test_reads_active_super_bindings_including_local_overrides_and_release(self):
+        bindings = [
+            {"modmask": 64, "key": "B", "description": "Toggle touchpad"},
+            {"modmask": 69, "key": "1", "description": "Send window"},
+            {"modmask": 0, "key": "Super_R", "release": True, "description": "Toggle search"},
+            {"modmask": 8, "key": "Tab", "description": "Other shortcut"},
+            {"modmask": 64, "key": "F12", "dispatcher": "exec", "arg": "local-tool", "submap": "custom"},
+            {"modmask": 64, "key": "", "keycode": 42, "description": "By keycode"},
+        ]
+        with patch.object(backend, "hypr_json", return_value=bindings) as query:
+            rows = backend.shortcut_rows()
+        query.assert_called_once_with("binds")
+        self.assertEqual(len(rows), 5)
+        self.assertIn({"keys": "Super + B", "description": "Toggle touchpad"}, rows)
+        self.assertIn({"keys": "Super + Ctrl + Shift + 1", "description": "Send window"}, rows)
+        self.assertIn({"keys": "Super_R (release)", "description": "Toggle search"}, rows)
+        self.assertIn({"keys": "Super + F12", "description": "exec local-tool · custom"}, rows)
+        self.assertIn({"keys": "Super + code:42", "description": "By keycode"}, rows)
+
+
+class ZenCloseTests(unittest.TestCase):
+    def test_confirmation_closes_original_zen_even_when_another_window_has_focus(self):
+        for class_name in ("zen", "zen-browser"):
+            with self.subTest(class_name=class_name), patch.object(backend, "hypr_json", return_value=[
+                    {"address": "0xdef", "class": class_name}, {"address": "0xabc", "class": "kitty"}
+            ]), patch.object(backend, "dispatch") as dispatch:
+                backend.close_zen("0xdef")
+                dispatch.assert_called_once_with('hl.dsp.window.close({window="address:0xdef"})')
+
+    def test_missing_or_non_zen_target_is_never_closed(self):
+        for clients in ([], [{"address": "0xdef", "class": "kitty"}],
+                        [{"address": "0xabc", "class": "zen"}]):
+            with self.subTest(clients=clients), patch.object(backend, "hypr_json", return_value=clients), \
+                    patch.object(backend, "dispatch") as dispatch:
+                backend.close_zen("0xdef")
+                dispatch.assert_not_called()
+
+
+class BrightnessTests(unittest.TestCase):
+    def test_keyboard_steps_keep_a_five_percent_raw_minimum(self):
+        for maximum, floor in ((100, 5), (255, 13), (1, 1), (96000, 4800)):
+            for action, step in (("brightness-down", "5%-"), ("brightness-up", "5%+")):
+                with self.subTest(maximum=maximum, action=action), patch.object(
+                        backend, "run", return_value=str(maximum).encode()) as run:
+                    backend.control(action)
+                    self.assertEqual(run.call_args.args,
+                                     ("brightnessctl", "--class=backlight", f"--min-value={floor}", "set", step))
+
+    def test_slider_clamps_zero_and_audio_needs_no_backlight(self):
+        with patch.object(backend, "run", return_value=b"255") as run:
+            backend.set_level("brightness", 0)
+            self.assertEqual(run.call_args.args,
+                             ("brightnessctl", "--class=backlight", "--min-value=13", "set", "5%"))
+        with patch.object(backend, "run") as run:
+            backend.control("volume-down")
+            run.assert_called_once_with("wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", "5%-")
+
+
 class VisibilityTests(unittest.TestCase):
+    def test_permanent_bar_survives_overlay_and_osd_but_can_be_hidden(self):
+        state = backend.BarState(pinned=True)
+        state.close()
+        state.expire(state.flash())
+        self.assertTrue(state.bar)
+        state.toggle()
+        self.assertFalse(state.bar)
+        state.expire(state.flash())
+        self.assertFalse(state.bar)
+
     def test_osd_timeout_does_not_close_pinned_bar(self):
         state = backend.BarState()
         state.show()
@@ -101,6 +170,43 @@ class VisibilityTests(unittest.TestCase):
         self.assertTrue(state.bar)
         state.toggle()
         self.assertFalse(state.bar)
+
+
+class WorkspaceTests(unittest.TestCase):
+    def test_group_empty_named_and_extra_workspaces_without_scratchpad(self):
+        windows = [
+            {"address": "0xa", "workspace": {"id": 1}},
+            {"address": "0xb", "workspace": {"id": 1}},
+            {"address": "0xc", "workspace": {"id": -99}},
+            {"address": "0xd", "workspace": {"id": 12, "name": "Notes"}},
+        ]
+        cards = backend.workspace_cards([{"id": 1, "name": "Browser"}, {"id": -99}], windows, {"id": 12})
+        self.assertEqual([c["id"] for c in cards], [*range(1, 11), 12])
+        self.assertEqual(len(cards[0]["windows"]), 2)
+        self.assertEqual(cards[0]["name"], "Browser")
+        self.assertEqual(cards[1]["windows"], [])
+        self.assertTrue(cards[-1]["active"])
+
+    def test_thumbnail_preserves_arrangement_and_fits_negative_monitor_coordinates(self):
+        windows = [{"at": [-1200, 100], "size": [600, 800]},
+                   {"at": [-600, 100], "size": [600, 800]}]
+        tiles = backend.window_tiles(windows, 240, 120)
+        self.assertLess(tiles[0][1], tiles[1][1])
+        self.assertEqual(tiles[0][2], tiles[1][2])
+        for _, x, y, width, height in tiles:
+            self.assertGreaterEqual(x, 0)
+            self.assertGreaterEqual(y, 0)
+            self.assertLessEqual(x + width, 240)
+            self.assertLessEqual(y + height, 120)
+        self.assertEqual(backend.window_tiles([], 240, 120), [])
+
+    def test_move_uses_original_window_and_explicit_follow(self):
+        with patch.object(backend, "dispatch") as dispatch:
+            backend.move_to_workspace("0xabc", 3, follow=False)
+        self.assertIn('window="address:0xabc",workspace=3,follow=false', dispatch.call_args.args[0])
+        for value in (0, -99, "1", True):
+            with self.assertRaises(ValueError):
+                backend.move_to_workspace("0xabc", value)
 
 
 class ScratchTests(unittest.TestCase):
@@ -239,6 +345,7 @@ class RenderTests(unittest.TestCase):
             files = [p for p in Path(output).rglob("*") if p.is_file()]
             self.assertTrue((Path(output) / "waybar.json").is_file())
             self.assertTrue((Path(output) / "icons/battery_full.svg").is_file())
+            self.assertIn("あ", (Path(output) / "icons/fcitx_mozc_hiragana.svg").read_text())
             self.assertIn('keyboard_layout = "jp"', (Path(output) / "settings.lua").read_text())
             self.assertIn("keyboard-jp", (Path(output) / "fcitx-profile").read_text())
             before = {p.name: p.stat().st_mtime_ns for p in files}

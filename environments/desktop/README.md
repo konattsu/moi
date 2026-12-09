@@ -31,4 +31,13 @@ fontconfig は packages で用意し、配置後に別の shell 操作で fc-cac
 
 本体、起動リンク、desktop entry は別操作で管理する。desktop entry は HOME を展開した絶対パスで生成し、差分があるときだけ更新して desktop database を再生成する。既定のブラウザーは自動変更しない。GTK など Zen が必要とする desktop runtime は利用環境で用意する。
 
+ショートカットなどのブラウザー内部設定はZen内で管理する。
+
+OSのdark指定・日本語フォントの優先設定は`desktop-shell`が管理する。まとめて適用する場合:
+
+```sh
+moi -e desktop --source "file://$PWD" plan desktop-shell zen
+moi -e desktop --source "file://$PWD" apply desktop-shell zen
+```
+
 旧配置の `~/.local/share/zen` と通常ファイルの起動 wrapper は自動移譲しない。移行前に [共通の注意事項](../README.md#旧定義からの移行) を確認する。
