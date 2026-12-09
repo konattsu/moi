@@ -190,6 +190,27 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual(cards[1]["windows"], [])
         self.assertTrue(cards[-1]["active"])
 
+    def test_workspace_snapshot_ignores_special_workspace_without_id(self):
+        special = {"type": "special", "name": "special:moi-scratch"}
+        normal_window = {"address": "0xa", "workspace": {"id": 2}}
+        reply = {
+            "activewindow": normal_window,
+            "workspaces": [{"id": 7, "name": "Notes"}, special, {"id": 2, "name": "2"}],
+            "clients": [normal_window, {"address": "0xb", "workspace": special}],
+            "activeworkspace": {"id": 2},
+        }
+        state = {"workspaces": [{"id": 7, "position": 1}, {"id": 2, "position": 2}]}
+        for saved_state, expected in ((state, [(7, "1 · Notes"), (2, "2")]),
+                                      (None, [(2, "1"), (7, "2 · Notes")])):
+            with self.subTest(saved_state=saved_state):
+                with patch.object(backend, "workspace_state", return_value=saved_state), \
+                     patch.object(backend, "hypr_json", side_effect=reply.__getitem__):
+                    cards, address = backend.workspace_snapshot()
+                self.assertEqual([(card["id"], card["name"]) for card in cards], expected)
+                self.assertEqual([card["id"] for card in cards if card["active"]], [2])
+                self.assertEqual([window for card in cards for window in card["windows"]], [normal_window])
+                self.assertEqual(address, "0xa")
+
     def test_thumbnail_preserves_arrangement_and_fits_negative_monitor_coordinates(self):
         windows = [{"at": [-1200, 100], "size": [600, 800]},
                    {"at": [-600, 100], "size": [600, 800]}]

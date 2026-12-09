@@ -245,13 +245,15 @@ def workspace_snapshot():
 
 def workspace_cards(workspaces, windows, active):
     """Use the controller's stable IDs and dynamic positions, including empty spaces."""
+    # Hyprland can omit the numeric ID of a special workspace.
+    regular_workspaces = [w for w in workspaces if w.get("id", 0) > 0]
     state = workspace_state()
     order = state["workspaces"] if state else [
         {"id": w["id"], "position": i + 1} for i, w in enumerate(
-            sorted((w for w in workspaces if w["id"] > 0), key=lambda w: w["id"]))]
+            sorted(regular_workspaces, key=lambda w: w["id"]))]
     cards = {w["id"]: {"id": w["id"], "position": w["position"], "name": str(w["position"]),
                        "windows": [], "active": w["id"] == active.get("id")} for w in order}
-    for workspace in workspaces:
+    for workspace in regular_workspaces:
         identity = workspace["id"]
         if identity in cards:
             name = workspace.get("name", str(identity))
