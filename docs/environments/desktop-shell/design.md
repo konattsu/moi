@@ -42,22 +42,29 @@ Hyprland 0.57.2 の標準 scrolling は端のある帯として配置する。�
 
 判断の根拠は当時の [scrolling 実装](https://github.com/hyprwm/Hyprland/blob/v0.57.2/src/layout/algorithm/tiled/scrolling/ScrollingAlgorithm.cpp) と [表示範囲の計算](https://github.com/hyprwm/Hyprland/blob/v0.57.2/src/layout/algorithm/tiled/scrolling/ScrollTapeController.cpp)。
 
-## scratchpad と共有・検索
+## scratchpad と検索
 
-キー操作の scratchpad は `backend.py` が管理する端末一枚。
-サイズ・配置は `settings.json` の `scratchpad` 設定を使う。
+scratchpad は `backend.py` が管理する端末一枚。新規起動・既存 kitty の取り込み・表示・切り出しを同じ処理で扱う。
 通常列へ戻すと登録だけを解除して端末を残し、次の呼び出しでは新しい kitty を起動する。
-所有するウィンドウは runtime の `scratch.json` に address と PID を記録して識別する。
+workspace の切替では表示だけを隠す。対象は全体のウィンドウ検索に含め、選択すると再表示する。
 
-以下の共有ウィンドウは Lua の共有 API が管理し、scratchpad のキー操作からは呼び出さない。
+サイズ・配置は `settings.json` の `scratchpad` 設定だけから決める。
+最大化・fullscreen を解除し、専用 workspace を表示してからフロート化・サイズ・位置を適用する。
+class による配置ルールは設けず、通常の kitty も同じ手順で取り込める。
+新規起動では Hyprland の起動ルールで、最初からフロート・所定サイズ・位置・fullscreen なしの状態を作る。
+ルールは class ではなく、その起動に発行されるトークンに適用し、UWSM のサービスへ明示的に引き渡す。
+サービス内で kitty の PID を取得し、初期状態になった窓を共通の表示処理へ渡す。
+kitty 0.51.1 では `--start-as normal` でも保存済みの最大化状態が復元され、初期配置後に再び最大化される。
+そのため、新規起動には `--override remember_window_size=no` を指定し、サイズ・最大化の復元を止めて Hyprland の配置に従わせる。
+既存の kitty の取り込みにはこの起動オプションは関係しない。
+fullscreen 要求を恒久的に抑制するルールは使わず、切り出した後は通常窓として fullscreen を使用できる。
 
-共有対象は一枚。通常列から外して現在の作業の上に呼び出し、隠すと元の作業へ戻る。
-workspace の切り替えで隠し、共有解除時は現在の workspace へ元の希望幅で戻す。
-一時参照を作業ごとのウィンドウ配置から分けるための機能。
+所有するウィンドウは instance ごとの runtime 内の `scratch.json` に address と PID を記録して識別する。
+操作はファイルロックで直列化し、連打中の重複起動を防ぐ。Lua は所有状態やサイズを保持しない。
+旧 Lua 共有 workspace に残った窓は、設定再読込時に閉じずに通常列へ戻す。
 
 ウィンドウ検索は現在の workspace 内と全体を切り替えられる。
 候補の選択中はフォーカスを変えず、確定時に移動する。
-共有対象は全体検索に含める。
 
 ## 実装と状態
 
@@ -65,9 +72,9 @@ workspace の切り替えで隠し、共有解除時は現在の workspace へ�
 
 | ファイル | 責務 |
 | --- | --- |
-| `files/workspaces.lua` | 内部 ID・表示順・復帰先・共有対象 |
+| `files/workspaces.lua` | 内部 ID・表示順・復帰先 |
 | `files/ring.lua` | 輪の順序・希望幅・表示範囲 |
-| `files/backend.py` | IPC・検索データ・ウィンドウ操作 |
+| `files/backend.py` | IPC・検索データ・scratchpad の状態と配置 |
 | `files/render_theme.py` | 共通配色から各形式の設定を生成 |
 
 再読込用の状態と UI 向けのスナップショットを、instance ごとの

@@ -34,14 +34,16 @@ devcontainer exec --workspace-folder "$PWD" --config .devcontainer/hyprland-test
 devcontainer exec --workspace-folder "$PWD" --config .devcontainer/hyprland-test/devcontainer.json --id-label env=test-moi-codex-ring dbus-run-session -- python3 -B environments/desktop/modules/desktop-shell/tests/smoke_hyprland.py
 ```
 
-`verify_hyprland.py` は設定検査、`smoke_hyprland.py` は実描画を検証する。実描画には DRM render node が必要。GPU なしでは SKIP する。
+`verify_hyprland.py` は配布設定と新規起動処理が生成するルールを解析する。
+`smoke_hyprland.py` は最大化状態を保存した隔離 kitty キャッシュを使い、初回表示後も所定サイズが維持されること、開閉・切り出し後の再起動を検証する。
+隔離 DBus セッションには UWSM の user manager がないため、実描画テストではサービス起動部分だけを置き換える。実描画には DRM render node が必要。GPU なしでは SKIP する。
 
 Hyprland の描画・入力は GPU 付き隔離環境または実機、物理キー配列・日本語変換・ジェスチャー・スリープ復帰は実機で確認する。
 
 ## 確認する挙動
 
 - 関心の挿入・並べ替え後も、復帰先とウィンドウの幅が保たれること。
-- 輪の境界で C・D から D・A へ進み、戻っても表示範囲を保てること。半幅と全幅の混在、一枚だけの輪、移送・閉鎖、共有の呼び出しと復帰も確認する。
+- 輪の境界で C・D から D・A へ進み、戻っても表示範囲を保てること。半幅と全幅の混在、一枚だけの輪、移送・閉鎖、scratchpad の呼び出しと復帰も確認する。
 - 確認ダイアログの Y/N/Esc/Enter・Tab 操作と、確認対象の保持。小さい画面でも中央に収まること。
 - 固定バーの表示・非表示にタイル領域が追従すること。フロート・全画面窓は対象外。
 - kitty のスクロールバックを実際の Neovim で読み込み・検索・コピーでき、編集不可であること。Wayland のクリップボード保持と kitty overlay は実機で確認する。

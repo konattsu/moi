@@ -58,17 +58,8 @@ hl.animation({ leaf = "specialWorkspace", enabled = not settings.reduced_motion,
 hl.layer_rule({ match = { namespace = "^moi-launcher$" }, no_anim = true })
 hl.window_rule({ match = { class = "^kitty$" }, tile = true })
 hl.window_rule({ match = { float = false }, rounding = 0 })
-hl.window_rule({
-    match = { class = "^moi-scratchpad(-.*)?$" },
-    workspace = "special:moi-scratch silent", float = true,
-    size = { "monitor_w*" .. settings.scratch_width, "monitor_h*" .. settings.scratch_height },
-    move = { "(monitor_w-window_w)/2", settings.scratch_top },
-    animation = "slide top",
-    fullscreen_state = "0 0", suppress_event = "maximize fullscreen",
-})
+-- Scratchpad geometry and ownership belong to backend.py, independent of class.
 hl.window_rule({ match = { tag = "moi-scratch" }, opacity = string.format("%.2f override %.2f override", settings.scratch_opacity, settings.scratch_opacity) })
-hl.window_rule({ match = { tag = "moi-shared" }, float = true,
-    size = { "monitor_w*" .. settings.scratch_width, "monitor_h*" .. settings.scratch_height } })
 local function action(name, value)
     return function() moi.action(name, value) end
 end

@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -177,7 +178,7 @@ class WorkspaceTests(unittest.TestCase):
         windows = [
             {"address": "0xa", "workspace": {"id": 1}},
             {"address": "0xb", "workspace": {"id": 1}},
-            {"address": "0xc", "workspace": {"id": -99}},
+            {"address": "0xc", "workspace": {"id": -99, "name": "special:moi-scratch"}},
             {"address": "0xd", "workspace": {"id": 12, "name": "Notes"}},
         ]
         state = {"workspaces": [{"id": 1, "position": 1}, {"id": 8, "position": 2}, {"id": 12, "position": 3}]}
@@ -213,9 +214,9 @@ class WorkspaceTests(unittest.TestCase):
     def test_search_scope_excludes_unrelated_special_windows(self):
         windows = [{"address": "0xa", "workspace": {"id": 1}},
                    {"address": "0xb", "workspace": {"id": 2}},
-                   {"address": "0xc", "workspace": {"id": -99}},
+                   {"address": "0xc", "workspace": {"id": -99, "name": "special:moi-scratch"}},
                    {"address": "0xd", "workspace": {"id": -98}}]
-        with patch.object(backend, "workspace_state", return_value={"shared": "0xc"}):
+        with patch.object(backend, "workspace_state", return_value={}):
             self.assertEqual(backend.scoped_windows(windows, 1), windows[:1])
             self.assertEqual(backend.scoped_windows(windows), windows[:3])
 
@@ -243,7 +244,7 @@ class ScratchTests(unittest.TestCase):
                        "workspace": {"name": "2"}}
         self.clients = [self.old, self.active]
         self.commands = []
-        self.monitor = {"focused": True, "width": 2000, "height": 1200, "scale": 1.25,
+        self.monitor = {"name": "TEST-1", "x": 0, "y": 0, "focused": True, "width": 2000, "height": 1200, "scale": 1.25,
                         "specialWorkspace": {"name": ""}}
 
     def query(self, what):
@@ -284,18 +285,147 @@ class ScratchTests(unittest.TestCase):
         self.assertTrue(any("workspace=2" in c for c in self.commands))
         self.assertTrue(any('tag="-moi-scratch"' in c for c in self.commands))
 
-    def test_toggle_after_tiling_creates_new_terminal(self):
+    def launch(self, identity):
+        pid = 789 + len(self.clients)
+        Path(identity).write_text(str(pid))
+        self.clients.append({"address": hex(pid), "pid": pid, "class": "kitty", "floating": True,
+                             "workspace": {"name": "special:moi-scratch"}, "fullscreen": 0, "fullscreenClient": 0})
+
+    def test_launch_rules_apply_before_mapping_without_persistent_suppression(self):
+        identity = Path(self.temp.name) / "pid with spaces"
+        with patch.object(backend, "hypr_json", side_effect=self.query), patch.object(backend, "dispatch") as dispatch:
+            self.pad.launch(identity)
+        expression = dispatch.call_args.args[0]
+        command, end = json.JSONDecoder().raw_decode(expression[len("hl.dsp.exec_cmd("):])
+        self.assertIn('env HL_EXEC_RULE_TOKEN="$HL_EXEC_RULE_TOKEN"', command)
+        self.assertIn(backend.shlex.quote(str(identity)), command)
+        self.assertNotIn("--class", command)
+        self.assertNotIn("suppress_event", expression)
+        self.assertIn('workspace="special:moi-scratch silent",float=true,no_initial_focus=true', expression)
+        self.assertIn('fullscreen_state="0 0",monitor="TEST-1",size={1280,768},move={160,24}', expression)
+
+    def test_waits_for_initial_rules_before_changing_geometry(self):
+        mapped = False
+        def launch(identity):
+            self.launch(identity)
+            self.clients[-1].update(floating=False, fullscreen=1, fullscreenClient=1,
+                                    workspace={"name": "2"})
+        def finish_mapping(_):
+            nonlocal mapped
+            mapped = True
+            self.clients[-1].update(floating=True, fullscreen=0, fullscreenClient=0,
+                                    workspace={"name": "special:moi-scratch"})
+        def dispatch(command):
+            self.assertTrue(mapped, "Do not manipulate a partially initialized window")
+            self.dispatch(command)
+        with patch.object(self.pad, "launch", side_effect=launch), \
+             patch.object(backend.time, "sleep", side_effect=finish_mapping), \
+             patch.object(backend, "hypr_json", side_effect=self.query), \
+             patch.object(backend, "dispatch", side_effect=dispatch):
+            self.pad.execute("toggle")
+        self.assertTrue(self.pad.path.exists())
+
+    def test_launch_token_survives_service_environment_reset(self):
+        root = Path(self.temp.name)
+        identity = root / "pid with spaces and $literal"
+        report = root / "report"
+        uwsm = root / "uwsm"
+        uwsm.write_text("#!" + backend.sys.executable + "\n" +
+                        "import os, sys\n" +
+                        "assert sys.argv[1:6] == ['app', '-t', 'service', '--', 'env']\n" +
+                        "os.environ.pop('HL_EXEC_RULE_TOKEN', None)\n" +
+                        "os.execvp('env', sys.argv[5:])\n")
+        kitty = root / "kitty"
+        kitty.write_text("#!" + backend.sys.executable + "\n" +
+                         "import json, os, sys\nfrom pathlib import Path\n" +
+                         "Path(os.environ['MOI_PID_REPORT']).write_text(json.dumps([os.getpid(), os.environ['HL_EXEC_RULE_TOKEN'], sys.argv[1:]]))\n")
+        uwsm.chmod(0o755)
+        kitty.chmod(0o755)
+        with patch.object(backend, "hypr_json", side_effect=self.query), patch.object(backend, "dispatch") as dispatch:
+            self.pad.launch(identity)
+        expression = dispatch.call_args.args[0]
+        command, _ = json.JSONDecoder().raw_decode(expression[len("hl.dsp.exec_cmd("):])
+        env = {**os.environ, "PATH": str(root) + os.pathsep + os.environ["PATH"],
+               "MOI_PID_REPORT": str(report), "HL_EXEC_RULE_TOKEN": "launch-only-token"}
+        subprocess.run(("sh", "-c", command), env=env, check=True, timeout=5, capture_output=True)
+        pid, token, args = json.loads(report.read_text())
+        self.assertEqual(pid, int(identity.read_text()))
+        self.assertEqual(token, "launch-only-token")
+        self.assertEqual(args, ["--start-as", "normal", "--override", "remember_window_size=no"])
+
+    def test_repeated_release_and_start_uses_normal_kitty_and_original_geometry(self):
         self.pad.remember(self.old)
-        self.execute("tile")
-        new = {"address": "0xaaa", "pid": 789, "class": "moi-scratchpad-test",
-               "initialTitle": "Scratchpad", "workspace": {"name": "special:moi-scratch"}}
-        self.clients.append(new)
-        with patch.object(backend, "spawn") as spawn, patch.object(backend.uuid, "uuid4") as uuid:
-            uuid.return_value.hex = "test"
+        with patch.object(self.pad, "launch", side_effect=self.launch) as spawn:
+            for _ in range(3):
+                self.execute("tile")
+                old = list(self.clients)
+                self.execute("toggle")
+                current = self.clients[-1]
+                self.assertEqual(current["class"], "kitty")
+                self.assertEqual(current["size"], [1280, 768])
+                self.assertEqual(current["at"], [160, 24])
+                self.assertTrue(all(w in self.clients for w in old))
+                self.assertEqual(json.loads(self.pad.path.read_text())["pid"], current["pid"])
+            self.assertEqual(spawn.call_count, 3)
+
+    def test_display_failure_retries_same_initialized_window(self):
+        with patch.object(self.pad, "launch", side_effect=self.launch) as launch:
+            with patch.object(self.pad, "show", side_effect=RuntimeError("display failed")):
+                with self.assertRaisesRegex(RuntimeError, "display failed"):
+                    self.execute("toggle")
+            saved = self.pad.path.read_text()
+            self.execute("show")
+            self.assertEqual(launch.call_count, 1)
+            self.assertEqual(self.pad.path.read_text(), saved)
+
+    def test_startup_timeout_does_not_prevent_next_launch(self):
+        with patch.object(self.pad, "launch"), patch.object(backend.time, "sleep"):
+            with self.assertRaisesRegex(RuntimeError, "initial floating state"):
+                self.execute("toggle")
+        self.assertFalse(self.pad.path.exists())
+        with patch.object(self.pad, "launch", side_effect=self.launch):
             self.execute("toggle")
-            spawn.assert_called_once_with("kitty", "--start-as", "normal", "--class", "moi-scratchpad-test", "--title", "Scratchpad")
-        self.assertEqual(json.loads(self.pad.path.read_text())["address"], "0xaaa")
-        self.assertIn(self.old, self.clients)
+        self.assertTrue(self.pad.path.exists())
+
+    def test_show_does_not_hide_visible_scratchpad(self):
+        self.pad.remember(self.old)
+        self.monitor["specialWorkspace"]["name"] = "special:moi-scratch"
+        self.execute("show")
+        self.assertFalse(any("toggle_special" in c for c in self.commands))
+
+    def test_search_reopens_owned_scratchpad_without_toggling_it_away(self):
+        self.pad.remember(self.old)
+        self.monitor["specialWorkspace"]["name"] = "special:moi-scratch"
+        with patch.object(backend, "configured_scratchpad", return_value=self.pad), \
+             patch.object(backend, "hypr_json", side_effect=self.query), \
+             patch.object(backend, "dispatch", side_effect=self.dispatch):
+            backend.activate({"kind": "window", "value": self.old["address"]}, {})
+        self.assertFalse(any("toggle_special" in c for c in self.commands))
+        self.assertTrue(any("hl.dsp.focus" in c for c in self.commands))
+
+    def test_launch_wrapper_preserves_pid_and_kitty_class(self):
+        identity = Path(self.temp.name) / "pid"
+        with patch.object(backend.os, "execvp") as execute:
+            backend.launch_kitty(identity)
+        self.assertEqual(int(identity.read_text()), os.getpid())
+        execute.assert_called_once_with("kitty", ("kitty", "--start-as", "normal", "--override", "remember_window_size=no"))
+
+    def test_real_exec_wrapper_reports_the_client_pid(self):
+        root = Path(self.temp.name)
+        identity, report = root / "identity", root / "report"
+        kitty = root / "kitty"
+        kitty.write_text("#!" + backend.sys.executable + "\n" +
+                         "import json, os, sys\n" +
+                         "from pathlib import Path\n" +
+                         "Path(os.environ['MOI_PID_REPORT']).write_text(json.dumps([os.getpid(), sys.argv[1:]]))\n")
+        kitty.chmod(0o755)
+        env = {**os.environ, "PATH": str(root) + os.pathsep + os.environ["PATH"],
+               "MOI_PID_REPORT": str(report)}
+        subprocess.run((backend.sys.executable, str(FILES / "backend.py"), "launch-kitty", str(identity)),
+                       env=env, check=True, timeout=5, capture_output=True)
+        pid, args = json.loads(report.read_text())
+        self.assertEqual(pid, int(identity.read_text()))
+        self.assertEqual(args, ["--start-as", "normal", "--override", "remember_window_size=no"])
 
     def test_adopt_replaces_old_scratch_and_scales_size(self):
         self.pad.remember(self.old)
@@ -385,18 +515,6 @@ class WindowTests(unittest.TestCase):
                    "x": 100, "y": 200, "reserved": [8, 32, 8, 8]}
         self.assertEqual(backend.scratch_geometry(monitor, {"width": .8, "height": .8, "top": 24}),
                          (266, 256, 1267, 736))
-
-    def test_new_kitty_is_tiled_focused_and_not_hidden_by_scratchpad(self):
-        def query(what):
-            return [{"address": "0xabc", "class": "kitty"}] if what == "clients" else [
-                {"focused": True, "specialWorkspace": {"name": "special:moi-scratch"}}]
-        with patch.object(backend, "hypr_json", side_effect=query), patch.object(backend, "dispatch") as dispatch:
-            backend.focus_terminal("0xabc")
-        commands = [call.args[0] for call in dispatch.call_args_list]
-        self.assertIn("toggle_special", commands[0])
-        self.assertIn("fullscreen_state", commands[1])
-        self.assertIn('action="disable"', commands[2])
-        self.assertIn("hl.dsp.focus", commands[3])
 
     def test_preview_uses_stable_toplevel_id_and_never_screen_crops(self):
         with patch.object(backend.subprocess, "run") as run:

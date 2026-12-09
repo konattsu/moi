@@ -152,6 +152,8 @@ assert(dispatches[#dispatches - 1].path == "hl.dsp.window.fullscreen_state")
 assert(dispatches[#dispatches].path == "hl.dsp.window.float")
 assert(binds["SUPER + CTRL + H"].flags.repeating)
 for _, rule in ipairs(rules) do
+    assert(not rule.match.tag or rule.match.tag ~= "moi-shared", "No second scratchpad rule set")
+    assert(not rule.match.class or not rule.match.class:find("scratchpad"), "Scratchpad must not depend on app class")
     assert(not (rule.match.class == "^(zen|zen-browser)$" and rule.workspace), "Browser must not have a fixed concern")
 end
 print("PASS: shortcuts, Zen confirmation/browser gestures, ring/workspace actions, obsolete bindings removed")

@@ -49,7 +49,7 @@ class Desktop(SearchView, WindowsView, ControlsView, Notifications, Gtk.Applicat
             raise ValueError("Invalid compositor instance")
         self.runtime = Path(os.environ["XDG_RUNTIME_DIR"]) / ("moi-desktop-" + instance)
         self.runtime.mkdir(mode=0o700, exist_ok=True)
-        self.scratchpad = backend.Scratchpad(self.runtime, self.settings["scratchpad"])
+        self.scratchpad = backend.configured_scratchpad()
         css = Gtk.CssProvider()
         css.load_from_path(str(backend.ROOT / "generated/shell.css"))
         Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), css,
@@ -350,9 +350,6 @@ class Desktop(SearchView, WindowsView, ControlsView, Notifications, Gtk.Applicat
         elif action in ("toggle", "tile", "adopt"):
             self.close()
             self.later(lambda: self.scratchpad.execute(action))
-        elif action == "normal-opened" and len(args) == 2:
-            self.close()
-            self.later(lambda: backend.focus_terminal(args[1]))
         elif action == "lock":
             self.close()
             self.lock()

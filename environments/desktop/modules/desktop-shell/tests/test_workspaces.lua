@@ -109,7 +109,7 @@ hl = {
         elseif action.path == "dsp.window.float" then
             local w = assert(find(args.window)); w.floating = args.action == "enable"; reflow(w.workspace.id)
         elseif action.path == "dsp.workspace.toggle_special" then
-            special = special == args and nil or args
+            if special == args then special = nil else special = args end
         elseif action.path == "dsp.window.close" then
             local w = assert(find(args.window)); w.mapped = false
             emit("window.close", w); reflow(w.workspace.id)
@@ -211,14 +211,12 @@ action("delete-confirmed", 3)
 assert(#moi_state.order == 1)
 print("PASS: split/insert/reorder, stable identity, back toggle, send, merge and confirmed deletion")
 
+special = "moi-scratch"
+action("visit", current)
+assert(not special, "Workspace navigation must hide the single scratchpad workspace")
 local shared, normal = open("e"), open("f")
-select(shared); action("share", "adopt")
-assert(moi_state.shared == shared.address and shared.floating)
-action("share", "toggle"); assert(active == normal)
-action("share", "toggle"); assert(active == shared)
-action("share", "release")
-assert(not moi_state.shared and not shared.floating and shared.workspace.id == current)
-print("PASS: shared-window adoption, return focus and release")
+select(shared)
+assert(not pcall(action, "share", "adopt"), "Scratchpad ownership must not be duplicated in Lua")
 
 local next_window = open("aa")
 select(shared)
@@ -231,11 +229,16 @@ action("smaller")
 local saved_width = moi_state.windows[shared.address].width
 action("create"); action("swap-up")
 local saved_id = current
+local obsolete = open("bb")
+obsolete.workspace = { id = -99, name = "special:moi-shared", special = true }
+obsolete.floating = true
 emit("config.unload")
 moi_state = nil
 hooks, timers = {}, {}
 moi = assert(loadfile(root .. "workspaces.lua"))(root, { reduced_motion = true, confirm_delete = function() end })
 moi.initialize(); flush()
+assert(obsolete.workspace.id == current and not obsolete.floating and obsolete.mapped,
+    "Obsolete shared windows must return to an ordinary workspace on reload")
 assert(moi_state.order[1] == saved_id)
 assert(#moi_state.order == 2, "Reload must not resurrect deleted workspaces")
 near(moi_state.windows[shared.address].width, saved_width)

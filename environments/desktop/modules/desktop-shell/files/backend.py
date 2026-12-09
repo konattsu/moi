@@ -5,10 +5,12 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import subprocess
 import time
 import urllib.parse
-import uuid
+import sys
+import tempfile
 
 
 ROOT = Path(__file__).resolve().parent
@@ -63,13 +65,11 @@ def workspace_state():
 
 
 def scoped_windows(windows, workspace=None):
-    """None searches all ordinary workspaces plus the designated shared window."""
-    state = workspace_state() or {}
-    shared = state.get("shared")
+    """None searches ordinary workspaces and the scratchpad workspace."""
     return [w for w in windows if
             (w.get("workspace", {}).get("id", 0) > 0 and
              (workspace is None or w["workspace"]["id"] == workspace)) or
-            (workspace is None and w.get("address") == shared)]
+            (workspace is None and w.get("workspace", {}).get("name") == "special:moi-scratch")]
 
 
 def shortcut_rows():
@@ -121,8 +121,8 @@ def application_name(class_name):
 def window_detail(window):
     name = application_name(window.get("class", ""))
     state = workspace_state() or {}
-    if state.get("shared") and state["shared"] == window.get("address"):
-        return name + " · Shared"
+    if window.get("workspace", {}).get("name") == "special:moi-scratch":
+        return name + " · Scratchpad"
     source = window.get("workspace", {})
     workspace = source.get("name", "")
     for item in state.get("workspaces", []):
@@ -170,8 +170,13 @@ def activate(row, app_lookup):
             raise ValueError("Application is no longer available")
         spawn(row["value"])
     elif row["kind"] == "window":
-        hide_scratchpad()
-        workspace_action("focus", address=row["value"])
+        pad = configured_scratchpad()
+        current = pad.current()
+        if current and current["address"] == row["value"]:
+            pad.execute("show")
+        else:
+            hide_scratchpad()
+            workspace_action("focus", address=row["value"])
     elif row["kind"] == "workspace":
         focus_workspace(row["value"])
     elif row["kind"] == "clip":
@@ -279,6 +284,24 @@ def window_tiles(windows, width, height):
             for window, x, y, w, h in rectangles]
 
 
+def configured_scratchpad():
+    instance = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE", "default")
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", instance):
+        raise ValueError("Invalid compositor instance")
+    runtime = Path(os.environ["XDG_RUNTIME_DIR"]) / ("moi-desktop-" + instance)
+    runtime.mkdir(mode=0o700, exist_ok=True)
+    settings = json.loads((ROOT / "config/settings.json").read_text())["scratchpad"]
+    return Scratchpad(runtime, settings)
+
+
+def launch_kitty(identity):
+    # exec preserves this PID; unlike the UWSM launcher PID it identifies the client.
+    Path(identity).write_text(str(os.getpid()))
+    # kitty treats --start-as normal as unspecified and otherwise restores a
+    # cached maximized state after mapping. Geometry belongs to the compositor.
+    os.execvp("kitty", ("kitty", "--start-as", "normal", "--override", "remember_window_size=no"))
+
+
 class Scratchpad:
     """A single runtime-owned window; tiling releases ownership, adoption replaces it."""
 
@@ -313,6 +336,18 @@ class Scratchpad:
         dispatch("hl.dsp.focus({window=" + target + "})")
         dispatch("hl.dsp.window.alter_zorder({window=" + target + ',mode="top"})')
 
+    def launch(self, identity):
+        monitor = next(m for m in hypr_json("monitors") if m["focused"])
+        x, y, width, height = scratch_geometry(monitor, self.settings)
+        # Exec rules apply to this launch at mapping, after ordinary class rules.
+        # The token must cross UWSM's service boundary; app class stays "kitty".
+        command = ('uwsm app -t service -- env HL_EXEC_RULE_TOKEN="$HL_EXEC_RULE_TOKEN" ' +
+                   shlex.join((sys.executable, str(ROOT / "backend.py"), "launch-kitty", str(identity))))
+        rules = ('{workspace="special:moi-scratch silent",float=true,no_initial_focus=true,' +
+                 'fullscreen_state="0 0",monitor=' + json.dumps(monitor["name"]) +
+                 f',size={{{width},{height}}},move={{{x - monitor["x"]},{y - monitor["y"]}}}' + '}')
+        dispatch("hl.dsp.exec_cmd(" + json.dumps(command) + "," + rules + ")")
+
     def execute(self, action):
         # Also serialize separate command invocations and double taps during startup.
         with (self.runtime / "scratch.lock").open("w") as lock:
@@ -343,9 +378,10 @@ class Scratchpad:
                     else:
                         raise RuntimeError("The current scratchpad did not close. Adoption was cancelled.")
                 current = active
-                self.remember(current)
+                normalize_window(selector(current["address"]))
                 dispatch("hl.dsp.window.move({window=" + selector(current["address"]) +
                          ',workspace="special:moi-scratch"})')
+                self.remember(current)
                 self.show(current)
                 return
             if current:
@@ -353,23 +389,33 @@ class Scratchpad:
                     dispatch("hl.dsp.window.move({window=" + selector(current["address"]) +
                              ',workspace="special:moi-scratch"})')
                 monitor = next(m for m in hypr_json("monitors") if m["focused"])
-                if monitor.get("specialWorkspace", {}).get("name") == "special:moi-scratch":
+                if action != "show" and monitor.get("specialWorkspace", {}).get("name") == "special:moi-scratch":
                     dispatch('hl.dsp.workspace.toggle_special("moi-scratch")')
                 else:
                     self.show(current)
                 return
             self.forget()
-            identity = "moi-scratchpad-" + uuid.uuid4().hex
-            spawn("kitty", "--start-as", "normal", "--class", identity, "--title", "Scratchpad")
-            for _ in range(60):
-                window = next((w for w in hypr_json("clients")
-                               if w.get("class") == identity), None)
-                if window:
-                    self.remember(window)
-                    self.show(window)
-                    return
-                time.sleep(.05)
-            raise RuntimeError("The scratchpad terminal did not start.")
+            # UWSM owns the process. A tiny exec wrapper reports the actual kitty
+            # PID, so startup does not require a different app class or title.
+            with tempfile.TemporaryDirectory(prefix="scratch-launch-", dir=self.runtime) as directory:
+                identity = Path(directory) / "pid"
+                self.launch(identity)
+                for _ in range(100):
+                    try:
+                        pid = int(identity.read_text())
+                    except (FileNotFoundError, ValueError):
+                        pid = None
+                    window = next((w for w in hypr_json("clients") if w.get("pid") == pid), None) if pid else None
+                    if (window and window.get("floating") and
+                            window.get("workspace", {}).get("name") == "special:moi-scratch" and
+                            not window.get("fullscreen", 0) and not window.get("fullscreenClient", 0)):
+                        # Keep ownership if a later focus/display action fails;
+                        # retrying must not launch a second terminal.
+                        self.remember(window)
+                        self.show(window)
+                        return
+                    time.sleep(.05)
+            raise RuntimeError("The scratchpad terminal did not reach its initial floating state.")
 
     def show(self, window):
         monitor = next(m for m in hypr_json("monitors") if m["focused"])
@@ -404,18 +450,6 @@ def normalize_window(target):
     # Maximized (1) is a fullscreen state too, not only fullscreen (2).
     dispatch("hl.dsp.window.fullscreen_state({window=" + target +
              ',internal=0,client=0,action="set",layout_aware=false})')
-
-
-def focus_terminal(address):
-    """A newly mapped regular kitty must not remain behind a scratchpad."""
-    target = selector(address)
-    window = next((w for w in hypr_json("clients") if w["address"] == address), None)
-    if not window or window.get("class") != "kitty":
-        return
-    hide_scratchpad()
-    normalize_window(target)
-    dispatch("hl.dsp.window.float({window=" + target + ',action="disable"})')
-    dispatch("hl.dsp.focus({window=" + target + "})")
 
 
 def capture_preview(window):
@@ -495,5 +529,7 @@ if __name__ == "__main__":
     import sys
     if len(sys.argv) in (3, 4) and sys.argv[1] == "render":
         render(sys.argv[2], sys.argv[3] if len(sys.argv) == 4 else None)
+    elif len(sys.argv) == 3 and sys.argv[1] == "launch-kitty":
+        launch_kitty(sys.argv[2])
     else:
-        raise SystemExit("Usage: backend.py render OUTPUT_DIRECTORY [FCITX_PROFILE]")
+        raise SystemExit("Usage: backend.py render OUTPUT_DIRECTORY [FCITX_PROFILE] | launch-kitty PID_FILE")

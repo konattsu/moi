@@ -1,8 +1,10 @@
--- Session-owned workspace identities, ring layouts and shared-window actions.
+-- Session-owned workspace identities and ring layouts.
 -- Only primitive identities are retained; Hyprland userdata is queried when needed.
 local root, options = ...
 local Ring = dofile(root .. "ring.lua")
 local state = moi_state or { order = {}, spaces = {}, windows = {}, visits = {}, next_id = 1 }
+-- Discard obsolete shared-window ownership on reload. Scratchpad owns its state.
+state.shared, state.shared_return, state.shared_size = nil, nil, nil
 moi_state = state
 local api = {}
 local scheduled = false
@@ -25,10 +27,6 @@ local function save_session()
     end
     for id, data in pairs(state.windows) do lines[#lines + 1] = string.format("window %s %.17g", id, data.width) end
     for _, id in ipairs(state.visits) do lines[#lines + 1] = "visit " .. id end
-    if state.shared then
-        local size = state.shared_size or {}
-        lines[#lines + 1] = string.format("shared %s %s %d %d", state.shared, state.shared_return or "-", size.x or 0, size.y or 0)
-    end
     local file = assert(io.open(snapshot .. ".state.tmp", "w"))
     file:write(table.concat(lines, "\n"), "\n")
     file:close()
@@ -55,10 +53,6 @@ if snapshot and not moi_state.loaded then
             elseif kind == "window" and address(fields[2]) then
                 restored.windows[fields[2]] = { width = math.max(1 / 12, math.min(1, tonumber(fields[3]) or .5)) }
             elseif kind == "visit" and id then restored.visits[#restored.visits + 1] = id
-            elseif kind == "shared" then
-                restored.shared, restored.shared_return = address(fields[2]), address(fields[3])
-                local x, y = tonumber(fields[4]) or 0, tonumber(fields[5]) or 0
-                if x > 0 and y > 0 then restored.shared_size = { x = x, y = y } end
             end
         end
         file:close()
@@ -103,9 +97,7 @@ local function publish()
     for i, id in ipairs(state.order) do
         rows[#rows + 1] = string.format('{"id":%d,"position":%d}', id, i)
     end
-    local data = '{"active":' .. (current() or 0) .. ',"shared":' ..
-        (state.shared and string.format('%q', state.shared) or 'null') ..
-        ',"workspaces":[' .. table.concat(rows, ',') .. ']}\n'
+    local data = '{"active":' .. (current() or 0) .. ',"workspaces":[' .. table.concat(rows, ',') .. ']}\n'
     if data == state.published then return end
     local file, err = io.open(snapshot .. ".tmp", "w")
     if not file then error(err) end
@@ -141,26 +133,16 @@ local function normalize(address)
         internal = 0, client = 0, action = "set", layout_aware = false }))
 end
 
-local function hide_shared(restore)
-    local w = state.shared and window(state.shared)
-    if not w then state.shared = nil; return end
+local function hide_scratchpad()
     local special = hl.get_active_special_workspace()
-    if special and special.name == "special:moi-shared" then
-        if w.size and w.size.x and w.size.y then
-            state.shared_size = { x = w.size.x, y = w.size.y }
-        end
-        dispatch(hl.dsp.workspace.toggle_special("moi-shared"))
-    end
-    if restore then
-        local previous = state.shared_return and window(state.shared_return)
-        focus(previous and regular(previous.workspace) and previous.workspace.id == current()
-            and previous.address or space(current()).focus)
+    if special and special.name == "special:moi-scratch" then
+        dispatch(hl.dsp.workspace.toggle_special("moi-scratch"))
     end
 end
 
 local function visit(id)
     if not index(state.order, id) then return end
-    hide_shared(false)
+    hide_scratchpad()
     local from, to = index(state.order, current()), index(state.order, id)
     if from and from ~= to then
         -- IDs stay stable across insertion/reordering; only logical order gives
@@ -177,7 +159,7 @@ local function observed_workspace()
     if not id then return end
     remember_workspace(id)
     if state.current ~= id then
-        hide_shared(false)
+        hide_scratchpad()
         state.current = id
         if state.visits[#state.visits] ~= id then table.insert(state.visits, id) end
         if #state.visits > 100 then table.remove(state.visits, 1) end
@@ -356,58 +338,11 @@ local function delete_empty(id)
     publish()
 end
 
-local function shared(action)
-    local w = state.shared and window(state.shared)
-    if action == "adopt" then
-        local candidate = hl.get_active_window()
-        if not candidate or not regular(candidate.workspace) or w then return end
-        state.shared = candidate.address
-        local ring = space(candidate.workspace.id)
-        ring:remove(candidate.address)
-        state.shared_return = ring.focus
-        normalize(candidate.address)
-        dispatch(hl.dsp.window.float({ window = "address:" .. candidate.address, action = "enable" }))
-        dispatch(hl.dsp.window.move({ window = "address:" .. candidate.address, workspace = "special:moi-shared", follow = false }))
-        dispatch(hl.dsp.window.tag({ window = "address:" .. candidate.address, tag = "+moi-shared" }))
-        w = candidate
-    end
-    if not w then state.shared = nil; publish(); return end
-    if action == "release" then
-        hide_shared(false)
-        local destination = current()
-        dispatch(hl.dsp.window.move({ window = "address:" .. w.address, workspace = destination, follow = false }))
-        dispatch(hl.dsp.window.tag({ window = "address:" .. w.address, tag = "-moi-shared" }))
-        dispatch(hl.dsp.window.float({ window = "address:" .. w.address, action = "disable" }))
-        state.shared = nil
-        focus(w.address)
-    else
-        if active_address() == w.address and action == "toggle" then hide_shared(true)
-        else
-            if active_address() ~= w.address then state.shared_return = active_address() or space(current()).focus end
-            local special = hl.get_active_special_workspace()
-            if not special or special.name ~= "special:moi-shared" then dispatch(hl.dsp.workspace.toggle_special("moi-shared")) end
-            normalize(w.address)
-            local area = space(current()).area
-            if area then
-                local size = state.shared_size or { x = area.w * .8, y = area.h * .8 }
-                local width, height = math.min(area.w, size.x), math.min(area.h, size.y)
-                dispatch(hl.dsp.window.resize({ window = "address:" .. w.address, x = math.floor(width), y = math.floor(height) }))
-                dispatch(hl.dsp.window.move({ window = "address:" .. w.address,
-                    x = math.floor(area.x + (area.w - width) / 2), y = math.floor(area.y + (area.h - height) / 2) }))
-            end
-            focus(w.address)
-        end
-    end
-    publish()
-end
-
 function api.action(action, value, address, follow)
     if action == "focus" then
-        if address == state.shared then shared("show") else
-            local w = address and window(address)
-            if w and regular(w.workspace) and w.workspace.id ~= current() then visit(w.workspace.id) end
-            focus(address)
-        end
+        local w = address and window(address)
+        if w and regular(w.workspace) and w.workspace.id ~= current() then visit(w.workspace.id) end
+        focus(address)
     elseif action == "left" then neighbor(-1)
     elseif action == "right" then neighbor(1)
     elseif action == "smaller" then resize(-1 / 12, true)
@@ -462,7 +397,6 @@ function api.action(action, value, address, follow)
             if regular(w.workspace) and w.workspace.id == value then dispatch(hl.dsp.window.close({ window = "address:" .. w.address })) end
         end
         delete_empty(value)
-    elseif action == "share" then shared(value or "toggle")
     else error("Unknown workspace action: " .. tostring(action)) end
 end
 
@@ -489,7 +423,6 @@ hl.on("window.close", function(w)
         end
         for _, ring in pairs(state.spaces) do ring:remove(address) end
         state.windows[address] = nil
-        if state.shared == address then state.shared = nil end
     end
     hl.timer(function()
         if successor and current() == source then focus(successor) end
@@ -504,6 +437,16 @@ local function initialize()
     table.sort(existing, function(a, b) return (a.id or 0) < (b.id or 0) end)
     for _, ws in ipairs(existing) do if regular(ws) then remember_workspace(ws.id) end end
     observed_workspace()
+    -- Release windows left in the removed Lua-owned special workspace. Never
+    -- leave them unreachable, and never adopt or close them during migration.
+    for _, w in ipairs(hl.get_windows()) do
+        if w.workspace and w.workspace.name == "special:moi-shared" then
+            normalize(w.address)
+            dispatch(hl.dsp.window.move({ window = "address:" .. w.address, workspace = current(), follow = false }))
+            dispatch(hl.dsp.window.tag({ window = "address:" .. w.address, tag = "-moi-shared" }))
+            dispatch(hl.dsp.window.float({ window = "address:" .. w.address, action = "disable" }))
+        end
+    end
     redraw()
 end
 hl.on("hyprland.start", initialize)
