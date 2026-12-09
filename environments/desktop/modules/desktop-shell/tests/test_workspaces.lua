@@ -126,18 +126,19 @@ moi.initialize(); flush()
 local function action(name, value, address, follow)
     moi.action(name, value, address, follow); flush()
 end
-local function open(name)
+local function near(a, b) assert(math.abs(a - b) < .01, tostring(a) .. " ~= " .. tostring(b)) end
+local function open(name, width_action)
     local w = { address = "0x" .. name, title = name, mapped = true, floating = false,
         fullscreen = 0, workspace = workspaces[current] }
     windows[#windows + 1] = w
     active = w
     reflow(current); emit("window.active", w); flush()
+    near(w.box.w, 1190)
+    if width_action then action(width_action) end
     return w
 end
 local function select(w) action("focus", nil, w.address) end
-local function near(a, b) assert(math.abs(a - b) < .01, tostring(a) .. " ~= " .. tostring(b)) end
-local A, B, C, D = open("a"), open("b"), open("c"), open("d")
-select(B); action("full")
+local A, B, C, D = open("a", "half"), open("b"), open("c", "half"), open("d", "half")
 select(C); action("right")
 assert(active == D)
 local cx, dx = C.box.x, D.box.x

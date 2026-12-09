@@ -10,6 +10,7 @@ local api = {}
 local scheduled = false
 local placing = false
 local gap = options.gap or 10
+local default_width = 1
 local runtime = os.getenv("XDG_RUNTIME_DIR")
 local instance = (os.getenv("HYPRLAND_INSTANCE_SIGNATURE") or "default"):gsub("[^%w_-]", "_")
 local snapshot = runtime and (runtime .. "/moi-workspaces-" .. instance .. ".json")
@@ -51,7 +52,7 @@ if snapshot and not moi_state.loaded then
                 restored.spaces[id] = ring
                 restored.order[#restored.order + 1] = id
             elseif kind == "window" and address(fields[2]) then
-                restored.windows[fields[2]] = { width = math.max(1 / 12, math.min(1, tonumber(fields[3]) or .5)) }
+                restored.windows[fields[2]] = { width = math.max(1 / 12, math.min(1, tonumber(fields[3]) or default_width)) }
             elseif kind == "visit" and id then restored.visits[#restored.visits + 1] = id
             end
         end
@@ -196,7 +197,7 @@ local function layout(ctx)
     local after = ring.focus
     for _, target in ipairs(ctx.targets) do
         local w = target.window
-        if not state.windows[w.address] then state.windows[w.address] = { width = .5 } end
+        if not state.windows[w.address] then state.windows[w.address] = { width = default_width } end
         if not ring:index(w.address) then ring:insert(w.address, after); after = w.address end
     end
     local w = hl.get_active_window()
@@ -304,6 +305,13 @@ local function move(address, destination, follow, append)
     if source == destination then return end
     local origin = source and space(source)
     local target = space(destination)
+    -- A staged window must release its animation override before it is laid out in another ring.
+    if origin and origin.rebasing and origin.rebasing[address] then
+        placing = true
+        dispatch(hl.dsp.window.set_prop({ window = "address:" .. address, prop = "no_anim", value = "unset" }))
+        placing = false
+        origin.rebasing[address] = nil
+    end
     if origin then origin:remove(address) end
     local return_focus = origin and origin.focus
     target:insert(address, append and target.order[#target.order] or target.focus)

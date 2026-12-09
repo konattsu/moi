@@ -100,6 +100,9 @@ hl.window_rule({ match = { class = "^kitty$" }, tile = true })
                 def action(name):
                     evaluate('moi.action(' + json.dumps(name) + ')')
                     time.sleep(.08)
+                for title in ("A", "C", "D"):
+                    select(title)
+                    action("half")
                 select("B")
                 action("full")
                 select("C")
