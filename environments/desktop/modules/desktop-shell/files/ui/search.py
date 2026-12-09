@@ -5,6 +5,22 @@ import backend
 from .widgets import box, icon, label, style
 
 class SearchView:
+    def open_window_search(self, scope):
+        # Capture identity before our exclusive layer takes keyboard focus.
+        self.close()
+        request = self.window_search_request = object()
+        def loaded(workspace):
+            if self.window_search_request is request:
+                self.show("search", window_scope=scope, search_workspace=workspace["id"])
+        self.later(lambda: backend.hypr_json("activeworkspace"), loaded)
+
+    def search_scope_label(self):
+        if self.search_scope:
+            name = "Search current workspace windows" if self.search_scope == "current" else "Search all workspace windows"
+            self.entry.set_placeholder_text(name)
+            self.entry.get_accessible().set_name(name)
+            self.entry.get_accessible().set_description("Ctrl+Tab switches the search scope")
+
     def build_search(self, prefix):
         search = style(box(False, 16), "search-input")
         search.pack_start(icon("system-search-symbolic", 18), False, False, 0)
@@ -27,6 +43,7 @@ class SearchView:
         self.entry.connect("changed", self.schedule_search)
         self.entry.connect("activate", lambda _: self.choose(self.results, self.results.get_selected_row()))
         self.entry.set_text(prefix)
+        self.search_scope_label()
         self.schedule_search()
 
     def clear_results(self):
@@ -41,7 +58,7 @@ class SearchView:
             self.search_timer = 0
         self.clear_results()
         text = self.entry.get_text().strip()
-        if text:
+        if text or self.search_scope:
             self.search_timer = GLib.timeout_add(80, self.search)
 
     def search(self):
@@ -49,6 +66,9 @@ class SearchView:
         if self.mode != "search":
             return GLib.SOURCE_REMOVE
         generation, text = self.search_generation, self.entry.get_text()
+        scope, workspace = self.search_scope, self.search_workspace
+        if scope:
+            text = "%" + text
         applications = sorted((app for app in Gio.AppInfo.get_all() if app.should_show() and app.get_id()),
                               key=lambda app: app.get_display_name().casefold())
         self.app_lookup = {app.get_id(): app for app in applications}
@@ -60,7 +80,8 @@ class SearchView:
             warnings = []
             if text.lstrip()[:1] not in ("@", "&", "$"):
                 try:
-                    windows = backend.hypr_json("clients")
+                    windows = backend.scoped_windows(backend.hypr_json("clients"),
+                        workspace if scope == "current" else None)
                 except (OSError, ValueError, subprocess.SubprocessError):
                     warnings.append("Window search is unavailable")
             if text.lstrip()[:1] not in ("@", "&", "%"):

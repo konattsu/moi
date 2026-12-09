@@ -39,7 +39,14 @@ hl = {
     end,
 }
 
-local real_dofile, real_getenv = dofile, os.getenv
+local real_dofile, real_getenv, real_loadfile = dofile, os.getenv, loadfile
+local actions = {}
+loadfile = function(path)
+    if path:match("workspaces%.lua$") then
+        return function() return { action = function(...) actions[#actions + 1] = {...} end } end
+    end
+    return real_loadfile(path)
+end
 os.getenv = function(key)
     if key == "XDG_CONFIG_HOME" then return "/tmp/moi-lua-check" end
     return real_getenv(key)
@@ -55,7 +62,7 @@ dofile = function(path)
     return real_dofile(path)
 end
 real_dofile(source)
-dofile, os.getenv = real_dofile, real_getenv
+dofile, os.getenv, loadfile = real_dofile, real_getenv, real_loadfile
 
 assert(binds.Super_L.flags.release and binds.Super_R.flags.release)
 assert(device_config.name == "test-touchpad" and device_config.sensitivity == .15)
@@ -109,56 +116,39 @@ end
 binds["SUPER + C"].action()
 active_window = { address = "0xabc", class = "kitty" }
 commands = {}
-for _, key in ipairs({ "SUPER + Return", "SUPER + N", "SUPER + I" }) do
+for _, key in ipairs({ "SUPER + Return", "SUPER + T", "SUPER + SHIFT + T", "SUPER + SHIFT + Z", "SUPER + I" }) do
     assert(not binds[key], "Replaced shortcuts must be removed")
 end
 assert(binds["SUPER + O"].action.args[1]:match(" workspaces$"))
-assert(binds["SUPER + SHIFT + O"].action.args[1]:match(" overview$"))
-assert(animations[1].enabled == false and animations[2].enabled == false, "Reduced motion must disable both animation branches")
+assert(binds["SUPER + SHIFT + O"].action.args[1]:match(" window%-search all$"))
+for _, animation in ipairs(animations) do
+    assert(animation.enabled == false, "Reduced motion must disable every animation branch")
+end
+assert(animations[2].leaf == "workspaces" and animations[2].style == "slidevert")
+assert(animations[3].leaf == "specialWorkspace" and animations[3].style == "slidevert")
 assert(rules[1].match.class == "^kitty$" and rules[1].tile, "Regular terminals must start tiled")
 
 assert(not hooks["input.keyboard.key"], "Releasing a Super chord must leave the bar visible")
 
-hooks["window.open"]({ class = "zen", address = "0xdef" })
-assert(#commands == 0)
-hooks["window.open"]({ class = "kitty", address = "0xabc" })
-assert(#commands == 1 and commands[1]:match("normal%-opened '0xabc'$"))
+assert(not hooks["window.open"], "Native focus policy must not be overridden for newly mapped kitty windows")
 
-local function visit(id)
-    active_workspace = { id = id, special = id < 0 }
-    hooks["workspace.active"](active_workspace)
+for key, name in pairs({ H = "left", J = "next", K = "previous", L = "right" }) do
+    binds["SUPER + " .. key].action()
+    assert(actions[#actions][1] == name)
 end
-local function undo() binds["SUPER + Z"].action() end
-local function redo() binds["SUPER + SHIFT + Z"].action() end
-visit(1)
-visit(4)
-visit(4) -- Duplicate focus events must not create entries.
-undo(); assert(active_workspace.id == 1)
-undo(); assert(active_workspace.id == 2, "Initial workspace must be recorded")
-undo(); assert(active_workspace.id == 2)
-redo(); assert(active_workspace.id == 1)
-redo(); assert(active_workspace.id == 4)
-undo(); visit(7); redo(); assert(active_workspace.id == 7, "New navigation must truncate redo")
-undo(); assert(active_workspace.id == 1)
-fail_dispatch = true
-undo(); assert(active_workspace.id == 1)
-fail_dispatch = false
-redo(); assert(active_workspace.id == 7, "Failed dispatch must preserve the cursor")
-visit(-99)
-visit(7)
-undo(); assert(active_workspace.id == 1, "Scratchpad must not enter workspace history")
--- Another monitor can activate a workspace without becoming the focused monitor.
-hooks["workspace.active"]({ id = 9 })
-redo(); assert(active_workspace.id == 7)
-for i = 11, 120 do visit(i) end
-for _ = 1, 120 do undo() end
-assert(active_workspace.id == 21, "History must retain only the latest 100 visits")
-
+binds["SUPER + Z"].action(); assert(actions[#actions][1] == "back")
+binds["SUPER + CTRL + SHIFT + 1"].action()
+assert(actions[#actions][1] == "send" and actions[#actions][2] == 1)
+binds["SUPER + SHIFT + 2"].action()
+assert(actions[#actions][1] == "follow" and actions[#actions][2] == 2)
+binds["SUPER + N"].action(); assert(actions[#actions][1] == "create")
+binds["SUPER + CTRL + T"].action(); assert(actions[#actions][1] == "fit-next")
+assert(binds["SUPER + F"].action.args[1]:match(" window%-search current$"))
 binds["SUPER + Y"].action()
 assert(dispatches[#dispatches - 1].path == "hl.dsp.window.fullscreen_state")
 assert(dispatches[#dispatches].path == "hl.dsp.window.float")
 assert(binds["SUPER + CTRL + H"].flags.repeating)
-assert(binds["SUPER + ALT + L"].action.path == "hl.dsp.window.swap")
-assert(binds["SUPER + CTRL + SHIFT + 1"].action.args[1].follow == false)
-assert(rules[#rules].workspace == "1", "Browser must start on workspace 1")
-print("PASS: shortcuts, Zen close confirmation/browser gestures, workspace history/branching/bounds/failure, floating normalization, browser workspace")
+for _, rule in ipairs(rules) do
+    assert(not (rule.match.class == "^(zen|zen-browser)$" and rule.workspace), "Browser must not have a fixed concern")
+end
+print("PASS: shortcuts, Zen confirmation/browser gestures, ring/workspace actions, obsolete bindings removed")

@@ -2,6 +2,7 @@
 
 import fcntl
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -34,6 +35,41 @@ def dispatch(expression):
     result = run("hyprctl", "dispatch", expression).decode()
     if result.strip() != "ok":
         raise RuntimeError(result.strip())
+
+
+def workspace_action(action, value=None, address=None, follow=False):
+    """Call the compositor-owned controller; never maintain a second mutable order."""
+    if address is not None:
+        selector(address)
+    expression = "moi.action(" + ",".join((json.dumps(action),
+        "nil" if value is None else json.dumps(value),
+        "nil" if address is None else json.dumps(address), str(bool(follow)).lower())) + ")"
+    result = run("hyprctl", "eval", expression).decode().strip()
+    if result != "ok":
+        raise RuntimeError(result)
+
+
+def workspace_state():
+    instance = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE", "default")
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", instance):
+        raise ValueError("Invalid compositor instance")
+    directory = os.environ.get("XDG_RUNTIME_DIR")
+    if not directory:
+        return None
+    try:
+        return json.loads((Path(directory) / ("moi-workspaces-" + instance + ".json")).read_text())
+    except FileNotFoundError:
+        return None
+
+
+def scoped_windows(windows, workspace=None):
+    """None searches all ordinary workspaces plus the designated shared window."""
+    state = workspace_state() or {}
+    shared = state.get("shared")
+    return [w for w in windows if
+            (w.get("workspace", {}).get("id", 0) > 0 and
+             (workspace is None or w["workspace"]["id"] == workspace)) or
+            (workspace is None and w.get("address") == shared)]
 
 
 def shortcut_rows():
@@ -84,7 +120,15 @@ def application_name(class_name):
 
 def window_detail(window):
     name = application_name(window.get("class", ""))
-    workspace = window.get("workspace", {}).get("name", "")
+    state = workspace_state() or {}
+    if state.get("shared") and state["shared"] == window.get("address"):
+        return name + " · Shared"
+    source = window.get("workspace", {})
+    workspace = source.get("name", "")
+    for item in state.get("workspaces", []):
+        if item["id"] == source.get("id"):
+            workspace = str(item["position"]) + (" · " + workspace if workspace and workspace != str(item["id"]) else "")
+            break
     return name if not workspace or workspace.startswith("special:") else name + " · " + workspace
 
 
@@ -127,7 +171,7 @@ def activate(row, app_lookup):
         spawn(row["value"])
     elif row["kind"] == "window":
         hide_scratchpad()
-        dispatch("hl.dsp.focus({window=" + selector(row["value"]) + "})")
+        workspace_action("focus", address=row["value"])
     elif row["kind"] == "workspace":
         focus_workspace(row["value"])
     elif row["kind"] == "clip":
@@ -177,15 +221,14 @@ def workspace_selector(workspace):
 
 
 def focus_workspace(workspace):
-    target = workspace_selector(workspace)
+    workspace_selector(workspace)
     hide_scratchpad()
-    dispatch("hl.dsp.focus({workspace=" + target + "})")
+    workspace_action("visit", workspace)
 
 
 def move_to_workspace(address, workspace, follow=True):
-    target = workspace_selector(workspace)
-    dispatch("hl.dsp.window.move({window=" + selector(address) + ",workspace=" + target +
-             ",follow=" + ("true" if follow else "false") + "})")
+    workspace_selector(workspace)
+    workspace_action("move", workspace, address, follow)
 
 
 def workspace_snapshot():
@@ -196,22 +239,24 @@ def workspace_snapshot():
 
 
 def workspace_cards(workspaces, windows, active):
-    """Keep empty destinations selectable without assigning terminal roles."""
-    cards = {i: {"id": i, "name": str(i), "windows": [], "active": i == active.get("id")}
-             for i in range(1, 11)}
+    """Use the controller's stable IDs and dynamic positions, including empty spaces."""
+    state = workspace_state()
+    order = state["workspaces"] if state else [
+        {"id": w["id"], "position": i + 1} for i, w in enumerate(
+            sorted((w for w in workspaces if w["id"] > 0), key=lambda w: w["id"]))]
+    cards = {w["id"]: {"id": w["id"], "position": w["position"], "name": str(w["position"]),
+                       "windows": [], "active": w["id"] == active.get("id")} for w in order}
     for workspace in workspaces:
         identity = workspace["id"]
-        if identity > 0:
-            cards[identity] = {"id": identity, "name": workspace.get("name", str(identity)),
-                               "windows": [], "active": identity == active.get("id")}
+        if identity in cards:
+            name = workspace.get("name", str(identity))
+            if name != str(identity):
+                cards[identity]["name"] += " · " + name
     for window in windows:
         identity = window.get("workspace", {}).get("id", 0)
-        if identity > 0:
-            if identity not in cards:
-                cards[identity] = {"id": identity, "name": window["workspace"].get("name", str(identity)),
-                                   "windows": [], "active": identity == active.get("id")}
+        if identity in cards:
             cards[identity]["windows"].append(window)
-    return [cards[i] for i in sorted(cards)]
+    return sorted(cards.values(), key=lambda c: c["position"])
 
 
 def window_tiles(windows, width, height):

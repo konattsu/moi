@@ -123,35 +123,61 @@ class ControlsView:
         self.action_row("Shut down…", "system-shutdown-symbolic", lambda: self.confirm("Shut down", "poweroff"))
 
     def confirm(self, title, command):
-        self.show("confirm")
-        self.action_row("Cancel", "go-previous-symbolic", lambda: None)
-        self.action_row(title, "system-shutdown-symbolic", lambda: backend.spawn("systemctl", command))
-        self.content.show_all()
+        self.show_confirmation("Session", title + "?", title,
+                               lambda: backend.spawn("systemctl", command), "system-shutdown-symbolic")
 
     def confirm_zen_close(self, address):
         backend.selector(address)
-        self.show("confirm-zen-close")
+        self.show_confirmation("Zen Browser", "Close this window?", "Close window",
+                               lambda: self.later(lambda: backend.close_zen(address)), "web-browser-symbolic")
+
+    def confirm_workspace_delete(self, identity):
+        backend.workspace_selector(identity)
+        state = backend.workspace_state() or {}
+        workspace = next((row for row in state.get("workspaces", []) if row["id"] == identity), None)
+        context = f"Workspace {workspace['position']}" if workspace else "Workspace"
+        self.show_confirmation(context, "Delete this workspace?", "Delete workspace",
+                               lambda: self.later(lambda: backend.workspace_action("delete-confirmed", identity)),
+                               "focus-windows-symbolic", "All windows in this workspace will be closed.")
+
+    def show_confirmation(self, context, title, action_title, callback, image_name, description=""):
+        self.show("confirm")
         body = style(box(spacing=24), "confirm-body")
         accessible = body.get_accessible()
         accessible.set_role(Atk.Role.DIALOG)
-        accessible.set_name("Close this Zen window?")
-        accessible.set_description("Y closes this window. N or Escape cancels.")
+        accessible.set_name(context + ": " + title)
+        accessible.set_description((description + " " if description else "") +
+                                   "Y confirms. N or Escape cancels.")
         header = box(False, 14)
-        image = icon("web-browser-symbolic", 24)
+        image = icon(image_name, 24)
         image.get_accessible().set_role(Atk.Role.REDUNDANT_OBJECT)
         header.pack_start(image, False, False, 0)
         text = box(spacing=4)
-        text.pack_start(label("Zen Browser", "muted"), False, False, 0)
-        text.pack_start(label("Close this window?", "confirm-title"), False, False, 0)
+        text.pack_start(label(context, "muted"), False, False, 0)
+        heading = label(title, "confirm-title")
+        heading.set_ellipsize(Pango.EllipsizeMode.NONE)
+        heading.set_line_wrap(True)
+        heading.set_max_width_chars(max(16, (self.surface_width - 88) // 11))
+        text.pack_start(heading, False, False, 0)
         header.pack_start(text, True, True, 0)
         body.pack_start(header, False, False, 0)
+        if description:
+            explanation = label(description)
+            explanation.set_ellipsize(Pango.EllipsizeMode.NONE)
+            explanation.set_line_wrap(True)
+            explanation.set_max_width_chars(max(20, (self.surface_width - 48) // 8))
+            body.pack_start(explanation, False, False, 0)
         actions = box(False, 10)
         actions.set_homogeneous(True)
 
         def button(title, key, callback):
             widget = style(Gtk.Button(), "confirm-button")
             contents = box(False, 8)
-            contents.pack_start(label(title), True, True, 0)
+            caption = label(title)
+            caption.set_ellipsize(Pango.EllipsizeMode.NONE)
+            caption.set_line_wrap(True)
+            caption.set_max_width_chars(max(8, (self.surface_width - 140) // 16))
+            contents.pack_start(caption, True, True, 0)
             contents.pack_end(label(key, "confirm-key"), False, False, 0)
             widget.add(contents)
             widget.get_accessible().set_name(title)
@@ -163,11 +189,10 @@ class ControlsView:
             return widget
 
         cancel = button("Cancel", "N", lambda: None)
-        self.zen_cancel_button = cancel
-        cancel.get_accessible().set_description("Keep this window open. N or Escape.")
-        self.zen_close_button = style(button(
-            "Close window", "Y", lambda: self.later(lambda: backend.close_zen(address))), "confirm-close")
-        self.zen_close_button.get_accessible().set_description("Close the selected Zen window. Y.")
+        self.confirm_cancel_button = cancel
+        cancel.get_accessible().set_description("Cancel this action. N or Escape.")
+        self.confirm_action_button = style(button(action_title, "Y", callback), "confirm-close")
+        self.confirm_action_button.get_accessible().set_description(action_title + ". Y.")
         body.pack_start(actions, False, False, 0)
         self.content.pack_start(body, False, False, 0)
         self.content.show_all()

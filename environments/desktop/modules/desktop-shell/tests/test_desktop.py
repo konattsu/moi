@@ -180,10 +180,12 @@ class WorkspaceTests(unittest.TestCase):
             {"address": "0xc", "workspace": {"id": -99}},
             {"address": "0xd", "workspace": {"id": 12, "name": "Notes"}},
         ]
-        cards = backend.workspace_cards([{"id": 1, "name": "Browser"}, {"id": -99}], windows, {"id": 12})
-        self.assertEqual([c["id"] for c in cards], [*range(1, 11), 12])
+        state = {"workspaces": [{"id": 1, "position": 1}, {"id": 8, "position": 2}, {"id": 12, "position": 3}]}
+        with patch.object(backend, "workspace_state", return_value=state):
+            cards = backend.workspace_cards([{"id": 1, "name": "Browser"}, {"id": -99}], windows, {"id": 12})
+        self.assertEqual([c["id"] for c in cards], [1, 8, 12])
         self.assertEqual(len(cards[0]["windows"]), 2)
-        self.assertEqual(cards[0]["name"], "Browser")
+        self.assertEqual(cards[0]["name"], "1 · Browser")
         self.assertEqual(cards[1]["windows"], [])
         self.assertTrue(cards[-1]["active"])
 
@@ -201,12 +203,33 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual(backend.window_tiles([], 240, 120), [])
 
     def test_move_uses_original_window_and_explicit_follow(self):
-        with patch.object(backend, "dispatch") as dispatch:
+        with patch.object(backend, "run", return_value=b"ok\n") as run:
             backend.move_to_workspace("0xabc", 3, follow=False)
-        self.assertIn('window="address:0xabc",workspace=3,follow=false', dispatch.call_args.args[0])
+        run.assert_called_once_with("hyprctl", "eval", 'moi.action("move",3,"0xabc",false)')
         for value in (0, -99, "1", True):
             with self.assertRaises(ValueError):
                 backend.move_to_workspace("0xabc", value)
+
+    def test_search_scope_excludes_unrelated_special_windows(self):
+        windows = [{"address": "0xa", "workspace": {"id": 1}},
+                   {"address": "0xb", "workspace": {"id": 2}},
+                   {"address": "0xc", "workspace": {"id": -99}},
+                   {"address": "0xd", "workspace": {"id": -98}}]
+        with patch.object(backend, "workspace_state", return_value={"shared": "0xc"}):
+            self.assertEqual(backend.scoped_windows(windows, 1), windows[:1])
+            self.assertEqual(backend.scoped_windows(windows), windows[:3])
+
+    def test_logical_positions_do_not_follow_numeric_ids(self):
+        state = {"workspaces": [{"id": 7, "position": 1}, {"id": 2, "position": 2}]}
+        with patch.object(backend, "workspace_state", return_value=state):
+            cards = backend.workspace_cards([], [], {"id": 2})
+        self.assertEqual([(c["id"], c["name"]) for c in cards], [(7, "1"), (2, "2")])
+        self.assertTrue(cards[1]["active"])
+
+    def test_controller_failure_is_reported(self):
+        with patch.object(backend, "run", return_value=b"Lua error"):
+            with self.assertRaisesRegex(RuntimeError, "Lua error"):
+                backend.workspace_action("next")
 
 
 class ScratchTests(unittest.TestCase):

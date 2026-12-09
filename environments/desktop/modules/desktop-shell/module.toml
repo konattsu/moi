@@ -22,6 +22,18 @@ dst = "~/.config/moi-desktop/backend.py"
 [[operations]]
 kind = "file"
 when = { distro = ["arch"] }
+src = "files/ring.lua"
+dst = "~/.config/moi-desktop/ring.lua"
+
+[[operations]]
+kind = "file"
+when = { distro = ["arch"] }
+src = "files/workspaces.lua"
+dst = "~/.config/moi-desktop/workspaces.lua"
+
+[[operations]]
+kind = "file"
+when = { distro = ["arch"] }
 src = "files/desktop.py"
 dst = "~/.config/moi-desktop/desktop.py"
 

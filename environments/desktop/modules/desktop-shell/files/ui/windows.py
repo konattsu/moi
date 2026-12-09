@@ -71,6 +71,8 @@ class WindowsView:
         preview_count = 0
         active_child = None
         for workspace in self.workspace_data:
+            if self.workspace_operation == "merge" and workspace["active"]:
+                continue
             windows = workspace["windows"]
             haystack = workspace["name"] + " " + " ".join(w.get("title", "") + " " + w.get("class", "") for w in windows)
             if query not in haystack.casefold():
@@ -78,7 +80,7 @@ class WindowsView:
             child = Gtk.FlowBoxChild()
             child.item = {"kind": "workspace", "value": workspace["id"]}
             card = style(box(spacing=6), "workspace-card")
-            name = workspace["name"] + (" · Web" if workspace["id"] == 1 else "")
+            name = workspace["name"]
             card.pack_start(label(name + (" ●" if workspace["active"] else ""), "result-title"), False, False, 0)
             canvas = style(Gtk.Fixed(), "workspace-map")
             canvas.set_size_request(self.preview_width, 116)
@@ -115,7 +117,9 @@ class WindowsView:
         if move and not address:
             return
         self.close()
-        if move:
+        if self.workspace_operation == "merge":
+            self.later(lambda: backend.workspace_action("merge", workspace))
+        elif move:
             self.later(lambda: backend.move_to_workspace(address, workspace, follow))
         else:
             self.later(lambda: backend.focus_workspace(workspace))

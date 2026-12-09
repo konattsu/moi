@@ -8,10 +8,14 @@
   "start_hidden": false,
   "on-sigusr1": "show",
   "on-sigusr2": "hide",
-  "modules-left": ["hyprland/workspaces", "hyprland/window"],
+  "modules-left": ["custom/workspaces", "hyprland/window"],
   "modules-center": ["clock"],
   "modules-right": ["tray", "network", "bluetooth", "pulseaudio", "backlight", "battery", "custom/notifications", "custom/session"],
-  "hyprland/workspaces": {"format": "{id}", "on-click": "activate", "persistent-workspaces": {"*": [1, 2, 3, 4, 5]}, "sort-by": "number"},
+  "custom/workspaces": {
+    "exec": "python3 @status@ --workspaces", "return-type": "json", "format": "{}", "tooltip": false,
+    "on-click": "python3 @desktop@ workspaces",
+    "on-scroll-up": "python3 @status@ --previous", "on-scroll-down": "python3 @status@ --next"
+  },
   "hyprland/window": {"max-length": 20, "separate-outputs": true},
   "tray": {"icon-size": 16, "spacing": 8},
   "clock": {"locale": "C", "format": "{:%m/%d %H:%M}", "tooltip-format": "{:%a %d %b}\n\n<tt>{calendar}</tt>"},

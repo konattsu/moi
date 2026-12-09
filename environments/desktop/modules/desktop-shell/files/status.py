@@ -3,6 +3,8 @@
 import json
 import os
 from pathlib import Path
+import sys
+import time
 
 
 def badge():
@@ -16,4 +18,20 @@ def badge():
 
 
 if __name__ == "__main__":
-    print(json.dumps(badge()))
+    if sys.argv[1:] == ["--workspaces"]:
+        from backend import workspace_state
+        previous = None
+        while True:
+            state = workspace_state() or {"workspaces": []}
+            text = "  ".join("<b>" + str(w["position"]) + "</b>" if w["id"] == state.get("active")
+                             else str(w["position"]) for w in state["workspaces"])
+            output = json.dumps({"text": text})
+            if output != previous:
+                print(output, flush=True)
+                previous = output
+            time.sleep(.25)
+    elif sys.argv[1:] in (["--next"], ["--previous"]):
+        from backend import workspace_action
+        workspace_action(sys.argv[1][2:])
+    else:
+        print(json.dumps(badge()))

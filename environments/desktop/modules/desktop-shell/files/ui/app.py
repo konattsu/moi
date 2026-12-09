@@ -33,6 +33,10 @@ class Desktop(SearchView, WindowsView, ControlsView, Notifications, Gtk.Applicat
         self.search_timer = 0
         self.level_timer = 0
         self.mode = ""
+        self.search_scope = None
+        self.search_workspace = None
+        self.window_search_request = None
+        self.workspace_operation = "visit"
         self.stopping = False
 
     def do_startup(self):
@@ -151,6 +155,7 @@ class Desktop(SearchView, WindowsView, ControlsView, Notifications, Gtk.Applicat
 
     def close(self):
         self.workspace_request = None
+        self.window_search_request = None
         self.search_generation += 1
         self.cancel_previews()
         self.overlay.hide()
@@ -164,7 +169,8 @@ class Desktop(SearchView, WindowsView, ControlsView, Notifications, Gtk.Applicat
             self.state.close()
             self.sync_bar()
 
-    def show(self, mode, prefix="", snapshot=None):
+    def show(self, mode, prefix="", snapshot=None, window_scope=None, search_workspace=None):
+        self.window_search_request = None
         if mode == "workspaces" and snapshot is None:
             # Capture the source before an exclusive layer can take its focus.
             self.close()
@@ -180,12 +186,14 @@ class Desktop(SearchView, WindowsView, ControlsView, Notifications, Gtk.Applicat
         for widget in self.content.get_children():
             widget.destroy()
         self.mode = mode
+        self.search_scope = window_scope
+        self.search_workspace = search_workspace
         context = self.content.get_style_context()
         if mode == "search":
             context.add_class("search-surface")
         else:
             context.remove_class("search-surface")
-        centered = mode == "confirm-zen-close"
+        centered = mode == "confirm"
         if centered:
             context.add_class("confirm-surface")
         else:
@@ -193,7 +201,7 @@ class Desktop(SearchView, WindowsView, ControlsView, Notifications, Gtk.Applicat
         geometry = Gdk.Display.get_default().get_monitor(0).get_geometry()
         self.screen_height = geometry.height
         wide = mode in ("overview", "workspaces")
-        detail = mode in ("audio", "brightness", "notifications", "session", "confirm")
+        detail = mode in ("audio", "brightness", "notifications", "session")
         self.surface_width = min(420 if centered else (1080 if wide else (360 if detail else 720)), geometry.width - 48)
         self.content.set_size_request(self.surface_width, -1)
         self.content.set_valign(Gtk.Align.CENTER if centered else Gtk.Align.START)
@@ -227,6 +235,12 @@ class Desktop(SearchView, WindowsView, ControlsView, Notifications, Gtk.Applicat
         if key == "Escape" or (event.state & Gdk.ModifierType.CONTROL_MASK and key in ("bracketleft", "braceleft")):
             self.close()
             return True
+        if (self.mode == "search" and self.search_scope and
+                event.state & Gdk.ModifierType.CONTROL_MASK and key in ("Tab", "ISO_Left_Tab")):
+            self.search_scope = "all" if self.search_scope == "current" else "current"
+            self.search_scope_label()
+            self.schedule_search()
+            return True
         if self.mode == "shortcuts" and key in ("Up", "Down", "Page_Up", "Page_Down"):
             adjustment = self.shortcut_scroll.get_vadjustment()
             step = adjustment.get_page_size() * .9 if key.startswith("Page_") else 56
@@ -235,25 +249,25 @@ class Desktop(SearchView, WindowsView, ControlsView, Notifications, Gtk.Applicat
                 adjustment.get_upper() - adjustment.get_page_size(),
                 adjustment.get_value() + direction * step)))
             return True
-        if self.mode == "confirm-zen-close":
+        if self.mode == "confirm":
             modifiers = Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.MOD1_MASK | Gdk.ModifierType.SUPER_MASK
             if not event.state & modifiers:
                 if key in ("Tab", "ISO_Left_Tab", "Left", "Right"):
                     # Route focus explicitly alongside this modal's Y/N/Enter handling.
-                    close = self.overlay.get_focus() != self.zen_close_button
+                    confirm = self.overlay.get_focus() != self.confirm_action_button
                     if key in ("Left", "Right"):
-                        close = key == "Right"
-                    (self.zen_close_button if close else self.zen_cancel_button).grab_focus()
+                        confirm = key == "Right"
+                    (self.confirm_action_button if confirm else self.confirm_cancel_button).grab_focus()
                     self.overlay.set_focus_visible(True)
                     return True
                 if key in ("Return", "KP_Enter"):
-                    if self.overlay.get_focus() == self.zen_close_button:
-                        self.zen_close_button.clicked()
+                    if self.overlay.get_focus() == self.confirm_action_button:
+                        self.confirm_action_button.clicked()
                     else:
                         self.close()
                     return True
                 if key.lower() == "y":
-                    self.zen_close_button.clicked()
+                    self.confirm_action_button.clicked()
                     return True
                 if key.lower() == "n":
                     self.close()
@@ -318,7 +332,15 @@ class Desktop(SearchView, WindowsView, ControlsView, Notifications, Gtk.Applicat
                 self.show("search")
         elif action == "search":
             self.show("search", args[1] if len(args) > 1 else "")
+        elif action == "window-search" and len(args) == 2 and args[1] in ("current", "all"):
+            self.open_window_search(args[1])
+        elif action == "workspace-merge":
+            self.workspace_operation = "merge"
+            self.show("workspaces")
+        elif action == "confirm-workspace-delete" and len(args) == 2:
+            self.confirm_workspace_delete(int(args[1]))
         elif action in ("overview", "workspaces", "audio", "brightness", "notifications", "session", "shortcuts"):
+            self.workspace_operation = "visit"
             self.close() if self.mode == action else self.show(action)
         elif action in ("wifi", "bluetooth"):
             self.close()

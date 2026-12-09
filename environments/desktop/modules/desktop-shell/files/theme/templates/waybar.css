@@ -1,11 +1,7 @@
 * { font-family: "IBM Plex Sans", "Noto Sans", sans-serif; font-size: 12px; border-radius: 0; box-shadow: none; text-shadow: none; }
 window#waybar { background: {{surface}}; color: {{foreground}}; border: none; border-bottom: 1px solid alpha({{foreground}}, .1); border-radius: 0 0 10px 10px; }
 window#waybar.hidden { background: transparent; border-color: transparent; }
-#workspaces { padding: 0 6px; }
-#workspaces button { background: transparent; color: {{muted}}; min-width: 22px; min-height: 22px; margin: 4px 1px; padding: 0 3px; border: none; border-radius: 6px; }
-#workspaces button.active { color: {{foreground}}; background: {{raised}}; }
-#workspaces button:hover { background: {{raised}}; }
-#workspaces button.urgent { color: {{warning}}; }
+#custom-workspaces { padding: 0 10px; color: {{muted}}; }
 #window { color: {{muted}}; padding: 0 10px; }
 #tray { padding: 0 8px; }
 #clock, #network, #bluetooth, #pulseaudio, #backlight, #battery, #custom-notifications, #custom-session {

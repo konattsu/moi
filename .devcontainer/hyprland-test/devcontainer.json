@@ -1,0 +1,10 @@
+{
+  "name": "moi-hyprland-test",
+  "build": { "dockerfile": "Dockerfile" },
+  "remoteUser": "tester",
+  "containerEnv": {
+    "LIBGL_ALWAYS_SOFTWARE": "1",
+    "HYPRLAND_NO_SD_VARS": "1",
+    "NO_AT_BRIDGE": "1"
+  }
+}

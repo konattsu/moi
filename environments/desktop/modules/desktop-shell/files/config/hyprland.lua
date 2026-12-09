@@ -12,10 +12,19 @@ local function bind(key, action, description, flags)
     hl.bind(key, action, flags)
 end
 
+-- The controller owns logical workspace order; compositor IDs remain stable.
+moi = assert(loadfile(root .. "workspaces.lua"))(root, {
+    outer = 10,
+    reduced_motion = settings.reduced_motion,
+    confirm_delete = function(id)
+        hl.exec_cmd(controller .. "confirm-workspace-delete " .. tostring(id))
+    end,
+})
 hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto" })
 hl.config({
     general = {
-        layout = "dwindle", gaps_in = 5, gaps_out = 10, border_size = 1,
+        -- The ring owns gaps so moving across a screen edge never changes width.
+        layout = "lua:moi-ring", gaps_in = 0, gaps_out = 0, border_size = 1,
         col = { active_border = colors.accent, inactive_border = colors.border },
     },
     decoration = {
@@ -23,7 +32,6 @@ hl.config({
         blur = { enabled = false }, shadow = { enabled = false },
     },
     animations = { enabled = not settings.reduced_motion },
-    dwindle = { preserve_split = true },
     input = {
         kb_layout = settings.keyboard_layout,
         -- A bindable non-locking keysym: no Caps state or root-level keyd needed.
@@ -45,6 +53,7 @@ local function toggle_touchpad()
     hl.exec_cmd("notify-send 'Touchpad' '" .. (enabled and "Enabled" or "Disabled") .. "'")
 end
 hl.animation({ leaf = "global", enabled = not settings.reduced_motion, speed = 1.6, bezier = "default" })
+hl.animation({ leaf = "workspaces", enabled = not settings.reduced_motion, speed = 2, bezier = "default", style = "slidevert" })
 hl.animation({ leaf = "specialWorkspace", enabled = not settings.reduced_motion, speed = 2, bezier = "default", style = "slidevert" })
 hl.layer_rule({ match = { namespace = "^moi-launcher$" }, no_anim = true })
 hl.window_rule({ match = { class = "^kitty$" }, tile = true })
@@ -58,42 +67,12 @@ hl.window_rule({
     fullscreen_state = "0 0", suppress_event = "maximize fullscreen",
 })
 hl.window_rule({ match = { tag = "moi-scratch" }, opacity = string.format("%.2f override %.2f override", settings.scratch_opacity, settings.scratch_opacity) })
--- Browser gets a predictable home; other workspaces remain free.
-hl.window_rule({ match = { class = "^(zen|zen-browser)$" }, workspace = "1" })
-for i = 1, 5 do
-    hl.workspace_rule({ workspace = tostring(i), persistent = true })
+hl.window_rule({ match = { tag = "moi-shared" }, float = true,
+    size = { "monitor_w*" .. settings.scratch_width, "monitor_h*" .. settings.scratch_height } })
+local function action(name, value)
+    return function() moi.action(name, value) end
 end
-
--- Snapshot IDs, never retain live Workspace objects. Observe all navigation paths,
--- including window search and Waybar, rather than only the numbered keybinds.
-local visits, visit_index = {}, 0
-local replaying = false
-local function remember_workspace()
-    local ws = hl.get_active_workspace()
-    if replaying or not ws or ws.special or ws.id < 1 then return end
-    if visits[visit_index] == ws.id then return end
-    for i = #visits, visit_index + 1, -1 do visits[i] = nil end
-    table.insert(visits, ws.id)
-    if #visits > 100 then table.remove(visits, 1) end
-    visit_index = #visits
-end
-local function travel_workspace(delta)
-    remember_workspace()
-    local next_index = visit_index + delta
-    if not visits[next_index] then return end
-    local previous_index = visit_index
-    visit_index = next_index
-    replaying = true
-    local ok, result = pcall(hl.dispatch, hl.dsp.focus({ workspace = visits[visit_index] }))
-    replaying = false
-    if not ok or (result and result.ok == false) then visit_index = previous_index end
-end
-hl.on("workspace.active", remember_workspace)
-hl.on("window.active", remember_workspace)
-hl.on("config.reloaded", remember_workspace)
-remember_workspace()
-bind("SUPER + Z", function() travel_workspace(-1) end, "Previous workspace in history")
-bind("SUPER + SHIFT + Z", function() travel_workspace(1) end, "Next workspace in history")
+bind("SUPER + Z", action("back"), "Return to previous concern")
 
 bind("SUPER + B", toggle_touchpad, "Toggle touchpad")
 bind("XF86TouchpadToggle", toggle_touchpad, "Toggle touchpad")
@@ -104,11 +83,12 @@ bind("Super_L", command("toggle-search"), "Toggle search", { release = true })
 bind("Super_R", command("toggle-search"), "Toggle search", { release = true })
 bind("SUPER + Space", command("bar"), "Toggle bar")
 bind("SUPER + O", command("workspaces"), "Workspace overview")
-bind("SUPER + SHIFT + O", command("overview"), "Window overview")
+bind("SUPER + SHIFT + O", command("window-search all"), "Search all workspace windows")
 bind("SUPER + P", command("search '$'"), "Clipboard history")
-bind("SUPER + U", command("toggle"), "Toggle scratchpad")
-bind("SUPER + SHIFT + U", command("tile"), "Tile scratchpad")
-bind("SUPER + CTRL + U", command("adopt"), "Move terminal into scratchpad")
+bind("SUPER + F", command("window-search current"), "Search current workspace windows")
+bind("SUPER + U", action("share", "toggle"), "Toggle shared window")
+bind("SUPER + SHIFT + U", action("share", "release"), "Return shared window to current workspace")
+bind("SUPER + CTRL + U", action("share", "adopt"), "Share current window")
 bind("SUPER + R", command("lock"), "Lock screen")
 bind("SUPER + S", hl.dsp.exec_cmd("sh -c " .. quote([[
     dir="$HOME/Pictures/Screenshots"
@@ -138,26 +118,30 @@ for direction, key in pairs({ left = "Left", right = "Right" }) do
     end })
 end
 bind("SUPER + M", hl.dsp.window.fullscreen(), "Toggle fullscreen")
-bind("SUPER + T", hl.dsp.layout("togglesplit"), "Toggle split direction")
-bind("SUPER + SHIFT + T", hl.dsp.layout("swapsplit"), "Swap split regions")
-bind("SUPER + CTRL + T", hl.dsp.layout("splitratio 1.0 exact"), "Reset split to 50:50")
+bind("SUPER + N", action("create"), "Create concern after current")
+bind("SUPER + SHIFT + N", action("split"), "Split current window into new concern")
+bind("SUPER + CTRL + N", action("delete"), "Delete current concern")
+bind("SUPER + CTRL + M", command("workspace-merge"), "Merge current concern into another")
+bind("SUPER + CTRL + H", action("smaller"), "Decrease window width", { repeating = true })
+bind("SUPER + CTRL + L", action("larger"), "Increase window width", { repeating = true })
+bind("SUPER + CTRL + J", action("half"), "Set window to half width")
+bind("SUPER + CTRL + K", action("full"), "Set window to full width")
+bind("SUPER + CTRL + T", action("fit-next"), "Fit next window into remaining width")
 bind("SUPER + Y", function()
     if not hl.get_active_window() then return end
     hl.dispatch(hl.dsp.window.fullscreen_state({ internal = 0, client = 0, action = "set", layout_aware = false }))
     hl.dispatch(hl.dsp.window.float())
 end, "Toggle floating (exit fullscreen)")
-for key, direction in pairs({ H = "left", J = "down", K = "up", L = "right" }) do
-    bind("SUPER + " .. key, hl.dsp.focus({ direction = direction }), "Focus " .. direction)
-    bind("SUPER + SHIFT + " .. key, hl.dsp.window.move({ direction = direction }), "Move window " .. direction)
-    bind("SUPER + ALT + " .. key, hl.dsp.window.swap({ direction = direction }), "Swap window " .. direction)
-    local x = (direction == "left" and -40) or (direction == "right" and 40) or 0
-    local y = (direction == "up" and -40) or (direction == "down" and 40) or 0
-    bind("SUPER + CTRL + " .. key, hl.dsp.window.resize({ x = x, y = y, relative = true }), "Resize window " .. direction, { repeating = true })
+for key, name in pairs({ H = "left", J = "next", K = "previous", L = "right" }) do
+    bind("SUPER + " .. key, action(name), "Focus " .. name)
+end
+for key, name in pairs({ H = "swap-left", J = "swap-down", K = "swap-up", L = "swap-right" }) do
+    bind("SUPER + ALT + " .. key, action(name), "Reorder " .. name)
 end
 for i = 1, 10 do
-    bind("SUPER + " .. (i % 10), hl.dsp.focus({ workspace = i }), "Go to workspace " .. i)
-    bind("SUPER + SHIFT + " .. (i % 10), hl.dsp.window.move({ workspace = i }), "Move window to workspace " .. i)
-    bind("SUPER + CTRL + SHIFT + " .. (i % 10), hl.dsp.window.move({ workspace = i, follow = false }), "Send window to workspace " .. i .. " without following")
+    bind("SUPER + " .. (i % 10), action("goto", i), "Go to concern " .. i)
+    bind("SUPER + SHIFT + " .. (i % 10), action("follow", i), "Move window to concern " .. i .. " and follow")
+    bind("SUPER + CTRL + SHIFT + " .. (i % 10), action("send", i), "Send window to concern " .. i)
 end
 hl.bind("Menu", hl.dsp.exec_cmd("fcitx5-remote -t"))
 for key, action in pairs({
@@ -172,13 +156,7 @@ hl.env("XMODIFIERS", "@im=fcitx")
 hl.env("QT_IM_MODULE", "fcitx")
 hl.env("GTK_IM_MODULE", "fcitx")
 hl.env("LC_MESSAGES", "C.UTF-8")
-hl.on("window.open", function(window)
-    if window.class == "kitty" then
-        hl.exec_cmd(controller .. "normal-opened " .. quote(window.address))
-    end
-end)
 hl.on("hyprland.start", function()
-    remember_workspace()
     hl.exec_cmd("systemctl --user start moi-desktop.service")
     hl.exec_cmd("systemctl --user start hyprpolkitagent.service")
 end)

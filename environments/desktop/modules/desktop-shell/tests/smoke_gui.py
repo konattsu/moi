@@ -83,6 +83,8 @@ def main():
                             "workspaces": [{"id": 1, "name": "1"}, {"id": 2, "name": "2"}],
                             "activeworkspace": {"id": 1}, "activewindow": fixtures[0]}[what]
                 backend.hypr_json = fixture_query
+                backend.workspace_state = lambda: {"workspaces": [
+                    {"id": 1, "position": 1}, {"id": 2, "position": 2}, {"id": 8, "position": 3}]}
                 backend.get_level = lambda _: 42
                 spec = importlib.util.spec_from_file_location("desktop", FILES / "desktop.py")
                 module = importlib.util.module_from_spec(spec)
@@ -204,6 +206,24 @@ def main():
                 app.entry.set_text("")
                 spin(.2)
                 assert not app.results.get_children() and not app.scroll.get_visible()
+                app.open_window_search("current")
+                spin(.4)
+                assert len(app.results.get_children()) == 2
+                app.entry.set_text("Research")
+                spin(.3)
+                assert not app.results.get_children(), "A local miss must not broaden the scope"
+                keyboard = subprocess.Popen(["wtype", "-s", "150", "-M", "ctrl", "-k", "Tab", "-m", "ctrl", "-s", "150"])
+                spin(.5)
+                assert keyboard.wait(timeout=2) == 0
+                assert app.search_scope == "all" and app.entry.get_text() == "Research"
+                assert len(app.results.get_children()) == 1
+                actions = []
+                workspace_action = backend.workspace_action
+                backend.workspace_action = lambda *args, **kwargs: actions.append((args, kwargs))
+                app.close()
+                spin(.1)
+                assert not actions, "Cancelling search must not change compositor focus"
+                backend.workspace_action = workspace_action
                 app.show("overview")
                 spin(.5)
                 assert not app.content.get_style_context().has_class("search-surface"), "Search border must not leak into overview"
@@ -243,7 +263,7 @@ def main():
                 backend.hypr_json = query
                 app.show("workspaces")
                 spin(.4)
-                assert len(app.grid.get_children()) == 10, "Empty workspaces must remain selectable"
+                assert len(app.grid.get_children()) == 3, "Only actual concerns, including empty ones, must be selectable"
                 assert app.grid.get_selected_children()[0].item["value"] == 1
                 assert app.content.get_allocated_width() <= width
                 assert app.content.get_allocated_height() + app.content.get_margin_top() <= height
@@ -372,16 +392,16 @@ def main():
                 keyboard = subprocess.Popen(["wtype", "-s", "150", "-k", "Tab", "-s", "150"])
                 spin(.5)
                 assert keyboard.wait(timeout=2) == 0
-                assert app.overlay.get_focus() == app.zen_close_button, "Tab must select Close after Cancel"
+                assert app.overlay.get_focus() == app.confirm_action_button, "Tab must select Close after Cancel"
                 assert app.overlay.get_focus_visible(), "Keyboard selection must be visible"
                 keyboard = subprocess.Popen(["wtype", "-s", "150", "-M", "shift", "-k", "Tab", "-m", "shift", "-s", "150"])
                 spin(.5)
                 assert keyboard.wait(timeout=2) == 0
-                assert app.overlay.get_focus() == app.zen_cancel_button, "Shift+Tab must return to Cancel"
+                assert app.overlay.get_focus() == app.confirm_cancel_button, "Shift+Tab must return to Cancel"
                 keyboard = subprocess.Popen(["wtype", "-s", "150", "-k", "Right", "-s", "150"])
                 spin(.5)
                 assert keyboard.wait(timeout=2) == 0
-                assert app.overlay.get_focus() == app.zen_close_button, "Right must select Close"
+                assert app.overlay.get_focus() == app.confirm_action_button, "Right must select Close"
                 screenshot("zen-close-focused")
                 keyboard = subprocess.Popen(["wtype", "-s", "150", "-k", "Return", "-s", "150"])
                 spin(.5)
@@ -390,10 +410,58 @@ def main():
                 app.confirm_zen_close("0xdef")
                 app.close()
                 app.confirm_zen_close("0xaaa")
-                app.zen_close_button.clicked()
+                app.confirm_action_button.clicked()
                 spin()
                 assert closed == ["0xdef", "0xdef", "0xaaa"], "A new prompt must replace the previous target"
                 backend.close_zen = close_zen
+
+                deleted = []
+                workspace_action = backend.workspace_action
+                backend.workspace_action = lambda action, identity: deleted.append((action, identity))
+                class DeleteWorkspaceCommand:
+                    def get_arguments(self):
+                        return ["desktop.py", "confirm-workspace-delete", "8"]
+
+                for key in ("Return", "n", "Escape", "y"):
+                    assert app.do_command_line(DeleteWorkspaceCommand()) == 0
+                    spin()
+                    text = visible_text(app.content)
+                    assert "Workspace 3" in text, "Show the logical number, not compositor ID 8"
+                    assert "Delete this workspace?" in text
+                    assert "All windows in this workspace will be closed." in text
+                    assert app.confirm_action_button.get_accessible().get_name() == "Delete workspace"
+                    caption = app.confirm_action_button.get_child().get_children()[0]
+                    assert not caption.get_layout().is_ellipsized(), "The full destructive action must stay readable"
+                    assert app.overlay.get_focus() is app.confirm_cancel_button
+                    allocation = app.content.get_allocation()
+                    assert abs(2 * allocation.x + allocation.width - app.overlay.get_allocated_width()) <= 2
+                    assert abs(2 * allocation.y + allocation.height - app.overlay.get_allocated_height()) <= 2
+                    assert allocation.width <= width - 48 and allocation.height <= height - 48
+                    if key == "Return":
+                        screenshot("workspace-delete-confirmation")
+                    keyboard = subprocess.Popen(["wtype", "-s", "150", "-k", key, "-s", "150"])
+                    spin(.5)
+                    assert keyboard.wait(timeout=2) == 0
+                    assert not app.overlay.get_visible()
+                    assert deleted == ([("delete-confirmed", 8)] if key == "y" else [])
+                app.confirm_workspace_delete(8)
+                app.confirm_workspace_delete(2)
+                app.confirm_action_button.clicked()
+                spin()
+                assert deleted == [("delete-confirmed", 8), ("delete-confirmed", 2)], "Replacement must capture the new workspace ID"
+                backend.workspace_action = workspace_action
+
+                spawned = []
+                spawn = backend.spawn
+                backend.spawn = lambda *args: spawned.append(args)
+                app.confirm("Restart", "reboot")
+                assert app.overlay.get_focus() is app.confirm_cancel_button
+                app.confirm_cancel_button.clicked()
+                assert not spawned
+                app.confirm("Restart", "reboot")
+                app.confirm_action_button.clicked()
+                assert spawned == [("systemctl", "reboot")]
+                backend.spawn = spawn
                 confirmation_keyboard.terminate()
                 confirmation_keyboard.wait(timeout=2)
                 app.show("audio")
@@ -428,7 +496,7 @@ def main():
                 spin()
                 assert json.loads((app.runtime / "notifications.json").read_text())["count"] == 0
                 app.close()
-                print("PASS: pinned bar/search, shortcuts filter/scroll/toggle/IPC failure, Zen close Y/N/Esc/Enter/target replacement, workspace arrows/Ctrl+L/Enter/move/filter, overview previews, notification DBus/progress/expiry")
+                print("PASS: pinned bar/search, shortcuts filter/scroll/toggle/IPC failure, shared Zen/workspace/session confirmation and keyboard/target handling, workspace arrows/Ctrl+L/Enter/move/filter, overview previews, notification DBus/progress/expiry")
             finally:
                 if app:
                     app.shutdown()
