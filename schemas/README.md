@@ -1,11 +1,11 @@
 # TOML Schema
 
-TOML を解析したオブジェクトを JSON Schema Draft 2020-12 で検証する。全キーの意味と省略時の扱いは [TOML リファレンス](../docs/toml-reference.md)、検証の時点と範囲は [実行モデル](../docs/execution.md#読み込み選択検証) に従う。
+TOML を解析したオブジェクトを JSON Schema Draft 2020-12 で検証する。全キーの意味と省略時の扱いは [TOML リファレンス](../docs/moi/toml-reference.md)、検証の時点と範囲は [実行モデル](../docs/moi/execution.md#読み込み選択検証) に従う。
 
 - [module.schema.json](module.schema.json): `<folder>/<environment>/modules/<name>/module.toml`
 - [config.schema.json](config.schema.json): `~/.config/moi/config.toml`
 
-これらは入力定義用の Schema であり、archive の管理記録には適用しない。管理記録の JSON、保存先、照合と再配置の契約は [archive の配置と管理](../docs/archive.md) に従う。
+これらは入力定義用の Schema であり、archive の管理記録には適用しない。管理記録の JSON、保存先、照合と再配置の契約は [archive の配置と管理](../docs/moi/archive.md) に従う。
 
 module の必須項目は name。未知のキーは全階層で拒否する。省略時は各キーの契約に従い、個別の指定がなければ配列・テーブルは空として扱う。文字列は非空とする。note は文字列の配列で、表示履歴や初回判定は持たない。
 

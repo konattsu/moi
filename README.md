@@ -89,8 +89,6 @@ source が `https://` の場合, 一時 clone は実行後に削除する.
 - 初回セットアップ後の対話的な作業には以下が便利
   - debian: `curl -fsSL https://raw.githubusercontent.com/konattsu/moi/main/scripts/followup-debian.sh | bash -s -- --yes`
   - arch: `curl -fsSL https://raw.githubusercontent.com/konattsu/moi/main/scripts/followup-arch.sh | bash -s -- --yes`
-- Neovim本体, AstroNvim, プラグインの更新方法は [docs/nvim.md](docs/nvim.md) を参照
-- モジュール定義の仕様は [仕様書](docs/SPECIFICATION.md)（[実行モデル](docs/execution.md)、[ADR](docs/adr.md)） を参照
 
 ## License
 

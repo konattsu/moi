@@ -1,6 +1,6 @@
 # TOML リファレンス
 
-module 定義と moi の設定ファイルの全キーを示す。動作の詳細は [仕様書](SPECIFICATION.md) と [実行モデル](execution.md) を参照。
+module 定義と moi の設定ファイルの全キーを示す。動作の詳細は [仕様書](specification.md) と [実行モデル](execution.md) を参照。
 
 ## 共通規則
 

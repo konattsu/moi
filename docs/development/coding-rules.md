@@ -1,4 +1,4 @@
-# Cording rules
+# Coding rules
 
 ## rust
 
