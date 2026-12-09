@@ -7,5 +7,9 @@ pacman = ["keyd"]
 [[operations]]
 kind = "shell"
 when = { distro = ["arch"] }
-check = "bash files/setup.sh check"
-run = "bash files/setup.sh apply"
+# moiのfile操作はsudo未対応のため、/etcへの配置にはsudo installを使う。
+run = """
+sudo install -Dm644 files/default.conf /etc/keyd/default.conf
+sudo systemctl enable --now keyd.service
+sudo keyd reload
+"""
