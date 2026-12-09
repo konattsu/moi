@@ -86,9 +86,9 @@ bind("SUPER + O", command("workspaces"), "Workspace overview")
 bind("SUPER + SHIFT + O", command("window-search all"), "Search all workspace windows")
 bind("SUPER + P", command("search '$'"), "Clipboard history")
 bind("SUPER + F", command("window-search current"), "Search current workspace windows")
-bind("SUPER + U", action("share", "toggle"), "Toggle shared window")
-bind("SUPER + SHIFT + U", action("share", "release"), "Return shared window to current workspace")
-bind("SUPER + CTRL + U", action("share", "adopt"), "Share current window")
+bind("SUPER + U", command("toggle"), "Toggle scratchpad")
+bind("SUPER + SHIFT + U", command("tile"), "Tile scratchpad")
+bind("SUPER + CTRL + U", command("adopt"), "Move terminal into scratchpad")
 bind("SUPER + R", command("lock"), "Lock screen")
 bind("SUPER + S", hl.dsp.exec_cmd("sh -c " .. quote([[
     dir="$HOME/Pictures/Screenshots"

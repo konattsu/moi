@@ -87,6 +87,9 @@ for _, key in ipairs({ "Super_L", "Super_R" }) do
 end
 assert(binds["SUPER + Space"].action.args[1]:match(" bar$"))
 assert(binds["SUPER + R"].action.args[1]:match(" lock$"))
+for key, command in pairs({ ["SUPER + U"] = "toggle", ["SUPER + SHIFT + U"] = "tile", ["SUPER + CTRL + U"] = "adopt" }) do
+    assert(binds[key].action.args[1]:match("desktop%.py' " .. command .. "$"))
+end
 assert(binds["SUPER + G"].action.args[1] == "uwsm app -t service -- kitty")
 assert(binds["SUPER + E"].action.args[1] == "uwsm app -t service -- thunar")
 binds["SUPER + C"].action()

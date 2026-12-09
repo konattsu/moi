@@ -42,7 +42,14 @@ Hyprland 0.57.2 の標準 scrolling は端のある帯として配置する。�
 
 判断の根拠は当時の [scrolling 実装](https://github.com/hyprwm/Hyprland/blob/v0.57.2/src/layout/algorithm/tiled/scrolling/ScrollingAlgorithm.cpp) と [表示範囲の計算](https://github.com/hyprwm/Hyprland/blob/v0.57.2/src/layout/algorithm/tiled/scrolling/ScrollTapeController.cpp)。
 
-## 共有と検索
+## scratchpad と共有・検索
+
+キー操作の scratchpad は `backend.py` が管理する端末一枚。
+サイズ・配置は `settings.json` の `scratchpad` 設定を使う。
+通常列へ戻すと登録だけを解除して端末を残し、次の呼び出しでは新しい kitty を起動する。
+所有するウィンドウは runtime の `scratch.json` に address と PID を記録して識別する。
+
+以下の共有ウィンドウは Lua の共有 API が管理し、scratchpad のキー操作からは呼び出さない。
 
 共有対象は一枚。通常列から外して現在の作業の上に呼び出し、隠すと元の作業へ戻る。
 workspace の切り替えで隠し、共有解除時は現在の workspace へ元の希望幅で戻す。

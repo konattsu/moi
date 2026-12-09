@@ -17,7 +17,7 @@
 | 直前の異なる関心と往復 | Super+Z |
 | クリップボード履歴 | Super+P |
 | 全画面を `~/Pictures/Screenshots/` に保存 | Super+S |
-| 共有ウィンドウを呼ぶ・隠す／通常列へ戻す／現在の一枚を共有対象にする | Super+U / Shift+U / Ctrl+U |
+| scratchpadを呼ぶ・隠す（空ならkittyを起動）／通常列へ戻す／現在のkittyを取り込む | Super+U / Shift+U / Ctrl+U |
 | kitty／Thunarを起動 | Super+G / Super+E |
 | 輪の前／次のウィンドウへフォーカス | Super+H / L |
 | 次／前の関心へ移動 | Super+J / K |
@@ -41,7 +41,7 @@
 ## ウィンドウ操作
 
 workspace は作業のまとまり（関心）。番号は現在の並び順で、空になっても自動削除しない。
-共有ウィンドウは一枚を作業の上に呼び出す機能。workspace の切り替えで隠れる。
+scratchpad は端末一枚を作業の上に呼び出す機能。通常列へ戻すと登録を解除し、次の呼び出しで新しい kitty を起動する。
 
 Zen、ウィンドウを持つワークスペースを閉じるときには確認ポップアップを表示する。
 
