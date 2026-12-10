@@ -25,6 +25,8 @@ Google Material Design Icons（Outlined、24px）の原本。Apache License 2.0�
 - `terminal.svg`: `src/action/terminal/materialiconsoutlined/24px.svg`
 - `language.svg`: `src/action/language/materialiconsoutlined/24px.svg`
 - `content_paste.svg`: `src/content/content_paste/materialiconsoutlined/24px.svg`
+- `filter_none.svg`: `src/image/filter_none/materialiconsoutlined/24px.svg`
+- `apps.svg`: `src/navigation/apps/materialiconsoutlined/24px.svg`
 - `dashboard.svg`: `src/action/dashboard/materialiconsoutlined/24px.svg`
 - `lock.svg`: `src/action/lock/materialiconsoutlined/24px.svg`
 - `dark_mode.svg`: `src/device/dark_mode/materialiconsoutlined/24px.svg`

@@ -1,33 +1,65 @@
 {
   "layer": "top",
   "position": "top",
-  "height": 34,
-  "margin-left": 10,
-  "margin-right": 10,
-  "exclusive": true,
-  "start_hidden": false,
+  "height": 32,
+  "spacing": 4,
   "on-sigusr1": "show",
   "on-sigusr2": "hide",
-  "modules-left": ["custom/workspaces", "hyprland/window"],
+  "modules-left": ["niri/workspaces"],
   "modules-center": ["clock"],
   "modules-right": ["tray", "network", "bluetooth", "pulseaudio", "backlight", "battery", "custom/notifications", "custom/session"],
-  "custom/workspaces": {
-    "exec": "python3 @status@ --workspaces", "return-type": "json", "format": "{}", "tooltip": false,
-    "on-click": "python3 @desktop@ workspaces",
-    "on-scroll-up": "python3 @status@ --previous", "on-scroll-down": "python3 @status@ --next"
+  "niri/workspaces": {"format": "{index}", "hide-empty": true},
+  "clock": {
+    "format": "{:%m/%d %H:%M}",
+    "tooltip-format": "{:%A, %d %B}\n\n<tt>{calendar}</tt>"
   },
-  "hyprland/window": {"max-length": 20, "separate-outputs": true},
-  "tray": {"icon-size": 16, "spacing": 8},
-  "clock": {"locale": "C", "format": "{:%m/%d %H:%M}", "tooltip-format": "{:%a %d %b}\n\n<tt>{calendar}</tt>"},
+  "tray": {"icon-size": 16, "spacing": 6},
   "network": {
-    "format-wifi": "{essid}", "format-ethernet": "{ipaddr}", "format-disconnected": " ", "max-length": 10,
-    "tooltip-format-wifi": "{essid}\n{signalStrength}% · {ipaddr}", "tooltip-format-ethernet": "{ipaddr}",
-    "on-click": "python3 @desktop@ wifi"
+    "format-wifi": "{essid}",
+    "format-ethernet": "LAN",
+    "format-disconnected": "Offline",
+    "max-length": 15,
+    "tooltip-format-wifi": "{essid}\n{signalStrength}% · {ipaddr}",
+    "tooltip-format-ethernet": "{ipaddr}",
+    "on-click": "@desktop@ wifi"
   },
-  "bluetooth": {"format": " ", "format-disabled": " ", "format-connected": "{num_connections}", "tooltip-format-connected": "{device_enumerate}", "on-click": "python3 @desktop@ bluetooth"},
-  "pulseaudio": {"format": "{volume}%", "format-muted": " ", "scroll-step": 5, "tooltip-format": "{desc}\n{volume}%", "on-click": "python3 @desktop@ audio", "on-click-right": "python3 @desktop@ mute"},
-  "backlight": {"format": "{percent}%", "on-click": "python3 @desktop@ brightness", "on-scroll-up": "python3 @desktop@ brightness-up", "on-scroll-down": "python3 @desktop@ brightness-down"},
-  "battery": {"format": "{capacity}%", "format-charging": "{capacity}%", "states": {"warning": 20, "critical": 10}, "tooltip-format": "{timeTo} · {power} W"},
-  "custom/notifications": {"exec": "python3 @status@", "return-type": "json", "interval": "once", "signal": 3, "format": "{}", "tooltip": false, "on-click": "python3 @desktop@ notifications"},
-  "custom/session": {"format": " ", "tooltip": false, "on-click": "python3 @desktop@ session"}
+  "bluetooth": {
+    "format": " ",
+    "format-off": " ",
+    "format-disabled": "",
+    "format-connected": "{num_connections}",
+    "tooltip-format-connected": "{device_enumerate}",
+    "on-click": "@desktop@ bluetooth"
+  },
+  "pulseaudio": {
+    "format": "{volume}%",
+    "format-muted": "Muted",
+    "scroll-step": 5,
+    "tooltip-format": "{desc} · {volume}%",
+    "on-click": "@desktop@ audio",
+    "on-click-right": "@desktop@ mute"
+  },
+  "backlight": {
+    "format": "{percent}%",
+    "on-click": "@desktop@ brightness"
+  },
+  "battery": {
+    "format": "{capacity}%",
+    "format-charging": "{capacity}%",
+    "states": {"warning": 20, "critical": 10},
+    "tooltip-format": "{timeTo} · {power} W"
+  },
+  "custom/notifications": {
+    "exec": "python3 @status@",
+    "return-type": "json",
+    "interval": "once",
+    "signal": 3,
+    "tooltip-format": "Notification history",
+    "on-click": "@desktop@ notifications"
+  },
+  "custom/session": {
+    "format": " ",
+    "tooltip-format": "Session controls",
+    "on-click": "@desktop@ session"
+  }
 }

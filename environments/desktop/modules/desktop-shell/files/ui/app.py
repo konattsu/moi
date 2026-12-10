@@ -9,20 +9,20 @@ import sys
 from .widgets import box, icon, label, style
 from gi.repository import Gdk, Gio, GLib, Gtk, GtkLayerShell
 from .search import SearchView
-from .windows import WindowsView
+from .niri_overview import Overview
 from .controls import ControlsView
 from .notifications import Notifications
 import backend
 
 
-class Desktop(SearchView, WindowsView, ControlsView, Notifications, Gtk.Application):
+class Desktop(SearchView, ControlsView, Notifications, Gtk.Application):
     def __init__(self):
-        super().__init__(application_id="io.github.konattsu.MoiDesktop",
+        self.niri_overview = None
+        super().__init__(application_id="io.github.konattsu.MoiNiri",
                          flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
         self.state = backend.BarState()
         self.pool = ThreadPoolExecutor(max_workers=3)
-        self.preview_pool = ThreadPoolExecutor(max_workers=2)
-        self.preview_futures = []
+        self.search_pool = ThreadPoolExecutor(max_workers=3)
         self.children = []
         self.notifications = {}
         self.history = []
@@ -31,12 +31,12 @@ class Desktop(SearchView, WindowsView, ControlsView, Notifications, Gtk.Applicat
         self.next_notification = 1
         self.search_generation = 0
         self.search_timer = 0
+        self.search_session = 0
+        self.search_cache = {}
+        self.search_loading = set()
         self.level_timer = 0
         self.mode = ""
-        self.search_scope = None
-        self.search_workspace = None
-        self.window_search_request = None
-        self.workspace_operation = "visit"
+        self.search_request = None
         self.stopping = False
 
     def do_startup(self):
@@ -44,12 +44,8 @@ class Desktop(SearchView, WindowsView, ControlsView, Notifications, Gtk.Applicat
         self.hold()
         self.settings = json.loads((backend.ROOT / "config/settings.json").read_text())
         self.state = backend.BarState(pinned=self.settings.get("bar_pinned", True))
-        instance = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE", "default")
-        if not all(c.isalnum() or c in "_-" for c in instance):
-            raise ValueError("Invalid compositor instance")
-        self.runtime = Path(os.environ["XDG_RUNTIME_DIR"]) / ("moi-desktop-" + instance)
+        self.runtime = backend.runtime_directory()
         self.runtime.mkdir(mode=0o700, exist_ok=True)
-        self.scratchpad = backend.configured_scratchpad()
         css = Gtk.CssProvider()
         css.load_from_path(str(backend.ROOT / "generated/shell.css"))
         Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), css,
@@ -62,12 +58,11 @@ class Desktop(SearchView, WindowsView, ControlsView, Notifications, Gtk.Applicat
         self.build_overlay()
         self.build_notifications()
         self.bar_ready = False
-        self.bar = self.child("waybar", "--config", str(backend.ROOT / "generated/waybar.json"),
-                              "--style", str(backend.ROOT / "generated/waybar.css"))
+        bar_config = backend.ROOT / "generated"
+        self.bar = self.child("waybar", "--config", str(bar_config / "waybar.json"),
+                              "--style", str(bar_config / "waybar.css"))
         GLib.timeout_add(1000, self.ready_bar)
         self.child("wl-paste", "--watch", "cliphist", "store")
-        self.child("fcitx5")
-        self.child("hypridle", "--config", str(backend.ROOT / "config/hypridle.conf"))
         wallpaper = self.settings.get("wallpaper")
         if wallpaper:
             path = Path(wallpaper).expanduser()
@@ -77,6 +72,10 @@ class Desktop(SearchView, WindowsView, ControlsView, Notifications, Gtk.Applicat
         self.own_notifications()
         self.save_badge()
         self.connect("shutdown", self.shutdown)
+        try:
+            self.niri_overview = Overview(self, os.environ["NIRI_SOCKET"])
+        except (GLib.Error, KeyError) as error:
+            self.error(f"Overview event stream: {error}")
 
     def child(self, *args):
         process = subprocess.Popen(args)
@@ -96,7 +95,7 @@ class Desktop(SearchView, WindowsView, ControlsView, Notifications, Gtk.Applicat
             except ProcessLookupError:
                 pass
 
-    def later(self, function, callback=None):
+    def later(self, function, callback=None, *, pool=None):
         def finish(future):
             if self.stopping:
                 return
@@ -107,7 +106,7 @@ class Desktop(SearchView, WindowsView, ControlsView, Notifications, Gtk.Applicat
             else:
                 if callback:
                     GLib.idle_add(callback, result)
-        self.pool.submit(function).add_done_callback(finish)
+        (self.pool if pool is None else pool).submit(function).add_done_callback(finish)
 
     def error(self, message):
         print(message, file=sys.stderr)
@@ -154,38 +153,23 @@ class Desktop(SearchView, WindowsView, ControlsView, Notifications, Gtk.Applicat
         return False
 
     def close(self):
-        self.workspace_request = None
-        self.window_search_request = None
+        self.search_request = None
+        self.cancel_search_timer()
         self.search_generation += 1
-        self.cancel_previews()
+        self.overlay.set_focus(None)
         self.overlay.hide()
         self.mode = ""
         self.state.close()
         self.sync_bar()
 
-    def dismiss_bar(self):
-        # Chords close only the bar, never the command palette they just opened.
-        if not self.mode:
-            self.state.close()
-            self.sync_bar()
-
-    def show(self, mode, prefix="", snapshot=None, window_scope=None, search_workspace=None):
-        self.window_search_request = None
-        if mode == "workspaces" and snapshot is None:
-            # Capture the source before an exclusive layer can take its focus.
-            self.close()
-            request = self.workspace_request = object()
-            def loaded(data):
-                if self.workspace_request is request:
-                    self.show("workspaces", snapshot=data)
-            self.later(backend.workspace_snapshot, loaded)
-            return
-        self.workspace_request = None
+    def show(self, mode, query="", *, search_kind=None, window_scope="all", search_workspace=-1):
+        self.search_request = None
+        self.cancel_search_timer()
         self.search_generation += 1
-        self.cancel_previews()
         for widget in self.content.get_children():
             widget.destroy()
         self.mode = mode
+        self.search_kind = search_kind
         self.search_scope = window_scope
         self.search_workspace = search_workspace
         context = self.content.get_style_context()
@@ -200,9 +184,8 @@ class Desktop(SearchView, WindowsView, ControlsView, Notifications, Gtk.Applicat
             context.remove_class("confirm-surface")
         geometry = Gdk.Display.get_default().get_monitor(0).get_geometry()
         self.screen_height = geometry.height
-        wide = mode in ("overview", "workspaces")
         detail = mode in ("audio", "brightness", "notifications", "session")
-        self.surface_width = min(420 if centered else (1080 if wide else (360 if detail else 720)), geometry.width - 48)
+        self.surface_width = min(420 if centered else (360 if detail else 720), geometry.width - 48)
         self.content.set_size_request(self.surface_width, -1)
         self.content.set_valign(Gtk.Align.CENTER if centered else Gtk.Align.START)
         self.content.set_margin_top(0 if centered else (56 if detail else max(48, round(geometry.height * .16))))
@@ -213,9 +196,7 @@ class Desktop(SearchView, WindowsView, ControlsView, Notifications, Gtk.Applicat
         else:
             self.state.close()
         if mode == "search":
-            self.build_search(prefix)
-        elif mode in ("overview", "workspaces"):
-            self.build_overview(snapshot)
+            self.build_search(query)
         elif mode in ("audio", "brightness"):
             self.build_level(mode)
         elif mode == "notifications":
@@ -226,7 +207,7 @@ class Desktop(SearchView, WindowsView, ControlsView, Notifications, Gtk.Applicat
             self.build_shortcuts()
         self.overlay.show_all()
         self.sync_bar()
-        if mode in ("search", "overview", "workspaces", "shortcuts"):
+        if mode in ("search", "shortcuts"):
             self.entry.grab_focus()
             self.entry.set_position(-1)
 
@@ -235,11 +216,7 @@ class Desktop(SearchView, WindowsView, ControlsView, Notifications, Gtk.Applicat
         if key == "Escape" or (event.state & Gdk.ModifierType.CONTROL_MASK and key in ("bracketleft", "braceleft")):
             self.close()
             return True
-        if (self.mode == "search" and self.search_scope and
-                event.state & Gdk.ModifierType.CONTROL_MASK and key in ("Tab", "ISO_Left_Tab")):
-            self.search_scope = "all" if self.search_scope == "current" else "current"
-            self.search_scope_label()
-            self.schedule_search()
+        if self.mode == "search" and self.search_key_press(event):
             return True
         if self.mode == "shortcuts" and key in ("Up", "Down", "Page_Up", "Page_Down"):
             adjustment = self.shortcut_scroll.get_vadjustment()
@@ -272,26 +249,6 @@ class Desktop(SearchView, WindowsView, ControlsView, Notifications, Gtk.Applicat
                 if key.lower() == "n":
                     self.close()
                     return True
-        if self.mode == "workspaces":
-            control = bool(event.state & Gdk.ModifierType.CONTROL_MASK)
-            shift = bool(event.state & Gdk.ModifierType.SHIFT_MASK)
-            if key in ("Return", "KP_Enter"):
-                self.choose_workspace(move=shift or control, follow=not control)
-                return True
-            direction = {"Left": -1, "Right": 1, "Up": -self.overview_columns, "Down": self.overview_columns}.get(key)
-            if control:
-                direction = {"h": -1, "l": 1, "k": -self.overview_columns, "j": self.overview_columns}.get(key, direction)
-            if direction is not None:
-                children = self.grid.get_selected_children()
-                index = children[0].get_index() if children else 0
-                count = len(self.grid.get_children())
-                child = self.grid.get_child_at_index(max(0, min(count - 1, index + direction)))
-                if child:
-                    self.grid.select_child(child)
-                    allocation = child.get_allocation()
-                    adjustment = self.overview_scroll.get_vadjustment()
-                    adjustment.clamp_page(allocation.y, allocation.y + allocation.height)
-                return True
         if self.mode == "search" and key in ("Up", "Down"):
             selected = self.results.get_selected_row()
             index = selected.get_index() if selected else -1
@@ -306,50 +263,49 @@ class Desktop(SearchView, WindowsView, ControlsView, Notifications, Gtk.Applicat
                 elif allocation.y + allocation.height > value + page:
                     adjustment.set_value(allocation.y + allocation.height - page)
             return True
-        if self.mode == "overview" and key == "Down" and self.entry.has_focus():
-            child = self.grid.get_child_at_index(0)
-            if child:
-                child.grab_focus()
-            return True
         return False
 
     def do_command_line(self, command_line):
         args = command_line.get_arguments()[1:]
         action = args[0] if args else "start"
-        if action == "bar":
-            self.close() if self.mode else self.state.toggle()
+        if action == "niri-width" and self.niri_overview and args[1:] in (["narrower"], ["wider"]):
+            try:
+                self.niri_overview.step_width(args[1])
+            except (OSError, ValueError) as error:
+                self.error(f"niri window width: {error}")
+                return 1
+        elif action == "niri-touchpad" and self.niri_overview and len(args) == 1:
+            try:
+                self.niri_overview.toggle_touchpad()
+            except (GLib.Error, OSError, ValueError) as error:
+                self.error(f"niri touchpad: {error}")
+                return 1
+        elif action == "bar":
+            self.state.toggle()
             self.sync_bar()
-        elif action == "dismiss-bar":
-            self.dismiss_bar()
         elif action == "close":
             self.close()
-        elif action == "confirm-zen-close" and len(args) == 2:
-            self.confirm_zen_close(args[1])
         elif action == "toggle-search":
+            if self.mode == "search" or self.search_request is not None:
+                self.close()
+                return 0
+            if self.niri_overview and self.niri_overview.close_if_open():
+                return 0
             if self.mode or (self.state.bar and not self.state.pinned):
                 self.close()
             else:
-                self.show("search")
-        elif action == "search":
-            self.show("search", args[1] if len(args) > 1 else "")
+                self.open_search()
+        elif action == "search-mode" and len(args) == 2 and args[1] in ("clip", "app", "web"):
+            self.open_search(kind=args[1])
         elif action == "window-search" and len(args) == 2 and args[1] in ("current", "all"):
             self.open_window_search(args[1])
-        elif action == "workspace-merge":
-            self.workspace_operation = "merge"
-            self.show("workspaces")
-        elif action == "confirm-workspace-delete" and len(args) == 2:
-            self.confirm_workspace_delete(int(args[1]))
-        elif action in ("overview", "workspaces", "audio", "brightness", "notifications", "session", "shortcuts"):
-            self.workspace_operation = "visit"
+        elif action in ("audio", "brightness", "notifications", "session", "shortcuts"):
             self.close() if self.mode == action else self.show(action)
         elif action in ("wifi", "bluetooth"):
             self.close()
             backend.spawn(*(("kitty", "-e", "nmtui-connect") if action == "wifi" else ("blueman-manager",)))
         elif action in ("volume-up", "volume-down", "mute", "brightness-up", "brightness-down"):
             self.adjust(action)
-        elif action in ("toggle", "tile", "adopt"):
-            self.close()
-            self.later(lambda: self.scratchpad.execute(action))
         elif action == "lock":
             self.close()
             self.lock()
@@ -363,7 +319,6 @@ class Desktop(SearchView, WindowsView, ControlsView, Notifications, Gtk.Applicat
         if self.stopping:
             return
         self.stopping = True
-        self.cancel_previews()
         for process in self.children:
             if process.poll() is None:
                 process.terminate()
@@ -373,5 +328,5 @@ class Desktop(SearchView, WindowsView, ControlsView, Notifications, Gtk.Applicat
             except subprocess.TimeoutExpired:
                 process.kill()
         self.pool.shutdown(wait=False, cancel_futures=True)
-        self.preview_pool.shutdown(wait=False, cancel_futures=True)
+        self.search_pool.shutdown(wait=False, cancel_futures=True)
         Gio.bus_unown_name(self.bus_owner)

@@ -50,22 +50,26 @@ class ControlsView:
             if self.mode != "shortcuts" or generation != self.search_generation:
                 return
             rows, load_error = result
+            stacked = self.surface_width < 520
+            key_column = Gtk.SizeGroup(mode=Gtk.SizeGroupMode.HORIZONTAL)
             for item in rows:
                 row = Gtk.ListBoxRow(activatable=False, selectable=False)
                 row.search_text = (item["keys"] + " " + item["description"]).casefold()
-                contents = style(box(spacing=4), "result-content")
+                contents = style(box(stacked, 4 if stacked else 16), "shortcut-row")
                 keys = label(item["keys"], "shortcut-keys")
                 keys.set_ellipsize(Pango.EllipsizeMode.NONE)
                 keys.set_line_wrap(True)
                 keys.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
-                keys.set_max_width_chars(max(20, self.surface_width // 9))
+                keys.set_max_width_chars(28 if not stacked else max(20, self.surface_width // 9))
+                if not stacked:
+                    key_column.add_widget(keys)
                 contents.pack_start(keys, False, False, 0)
                 description = label(item["description"])
                 description.set_ellipsize(Pango.EllipsizeMode.NONE)
                 description.set_line_wrap(True)
                 description.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
                 description.set_max_width_chars(max(20, self.surface_width // 9))
-                contents.pack_start(description, False, False, 0)
+                contents.pack_start(description, True, True, 0)
                 row.add(contents)
                 self.shortcut_list.add(row)
             self.shortcut_list.show_all()
@@ -125,20 +129,6 @@ class ControlsView:
     def confirm(self, title, command):
         self.show_confirmation("Session", title + "?", title,
                                lambda: backend.spawn("systemctl", command), "system-shutdown-symbolic")
-
-    def confirm_zen_close(self, address):
-        backend.selector(address)
-        self.show_confirmation("Zen Browser", "Close this window?", "Close window",
-                               lambda: self.later(lambda: backend.close_zen(address)), "web-browser-symbolic")
-
-    def confirm_workspace_delete(self, identity):
-        backend.workspace_selector(identity)
-        state = backend.workspace_state() or {}
-        workspace = next((row for row in state.get("workspaces", []) if row["id"] == identity), None)
-        context = f"Workspace {workspace['position']}" if workspace else "Workspace"
-        self.show_confirmation(context, "Delete this workspace?", "Delete workspace",
-                               lambda: self.later(lambda: backend.workspace_action("delete-confirmed", identity)),
-                               "focus-windows-symbolic", "All windows in this workspace will be closed.")
 
     def show_confirmation(self, context, title, action_title, callback, image_name, description=""):
         self.show("confirm")
@@ -200,7 +190,7 @@ class ControlsView:
         self.overlay.set_focus_visible(True)
 
     def lock(self):
-        backend.spawn("hyprlock", "--no-fade-in", "--config", str(backend.ROOT / "generated/hyprlock.conf"))
+        backend.spawn("swaylock", "-f", "-c", "1a1d23")
 
     def adjust(self, action):
         self.later(lambda: backend.control(action), lambda _: self.flash())

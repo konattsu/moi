@@ -1,44 +1,29 @@
 # desktop environment
 
-Arch Linux desktop 用。host の共有 module に desktop-shell・keyd・Zen・UDEV Gothic を加える。
-[共通の運用・移行](common.md) · [desktop-shell の操作](desktop-shell/usage.md)
+Arch Linux 用。host の共有 module に、niri セッションを構成する `desktop-shell`、ログイン項目を登録する `niri-greeter`、keyd、Zen、UDEV Gothic を加える。
 
-## 構成と採用理由
+[日常の操作](desktop-shell/usage.md) · [設定と適用](desktop-shell/configuration.md) · [設計](desktop-shell/design.md)
 
-必要な機能を個別に選べるよう、Hyprland を中心にコンポーネントを組み合わせる。
+## 導入とログイン
 
-| 構成 | 役割・採用理由 |
-| --- | --- |
-| Wayland / XWayland | Wayland を基本に、X11 アプリとの互換性を確保 |
-| PipeWire / WirePlumber | 音声と画面共有などのメディア処理を統合 |
-| Hyprland / GTK の XDG Desktop Portal | 画面共有・ファイル選択を分担 |
-| UWSM | セッションと systemd ユーザーサービスの管理を統合 |
-| greetd / tuigreet | ログイン認証と greeter の表示を分離 |
-
-ログイン経路は `systemd → greetd → tuigreet → UWSM → Hyprland`。
-greetd の `/etc` 設定は手動で行う。
-
-## フォントとブラウザー
-
-UDEV Gothic は Nerd Fonts 版35NFの Regular・Bold・Italic・BoldItalic を
-`~/.local/share/fonts/udev-gothic` に配置する。
-
-Zen 本体は `~/.local/share/moi/apps/zen/`、起動リンクは `~/.local/bin/zen`。
-同じ定義の間は self-update を保持する。OS の配色と日本語フォントは desktop-shell、
-ブラウザー内部の設定は Zen で管理する。
+リポジトリのルートで実行する。`niri-greeter` は依存する `desktop-shell` も適用する。
 
 ```sh
-moi -e desktop --source "file://$PWD" plan desktop-shell zen
-moi -e desktop --source "file://$PWD" apply desktop-shell zen
+moi -e desktop --source "file://$PWD" plan niri-greeter zen
+moi -e desktop --source "file://$PWD" apply niri-greeter zen
 ```
 
-導入する版と更新方法は [共通の配布物一覧](common.md#配布物と更新)を参照。
-キーの置き換えは [keyd の設定](../../environments/desktop/modules/keyd/files/default.conf)で管理する。
+greetd と tuigreet のログイン設定は `/etc/greetd/config.toml` で管理する。tuigreet のセッション一覧で **Niri (UWSM)** を選ぶ。TTY から起動する場合は、`desktop-shell` を適用して同じユーザーでログインし、`~/.local/bin/moi-niri-session` を実行する。
 
-## 音声・Portal の調査
+## 周辺コンポーネント
 
-`/proc/asound/cards` が `--- no soundcards ---` なら ALSA 側を確認する。
-Dell 14 Plus DB14250（Intel Lunar Lake）では SOF ファームウェア不足が原因だった。
-`sof-firmware` と `alsa-utils` を導入して再起動し、デバイス認識を確認する。
+| 構成 | 役割 |
+| --- | --- |
+| niri / xwayland-satellite | 横スクロール配置と Overview、X11 アプリの互換性 |
+| UWSM | Wayland セッションと systemd ユーザーサービスの管理 |
+| PipeWire / WirePlumber | 音声と画面共有のメディア処理 |
+| GNOME / GTK の XDG Desktop Portal | 画面共有とファイル選択 |
+| swayidle / swaylock | 5分で画面ロック、10分で消灯。スリープ前にもロックする |
+| keyd / Fcitx5・Mozc | キーの置き換えと日本語入力 |
 
-Portal の RealtimeKit 警告は `rtkit` の導入状態を確認する。
+UDEV Gothic と Zen の配置先、導入する版、更新方法は [配布物一覧](common.md#配布物と更新)を参照。

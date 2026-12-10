@@ -12,3 +12,4 @@ EnumerateSkipFirst=False
 ActiveByDefault=False
 ShareInputState=All
 PreeditEnabledByDefault=True
+ShowInputMethodInformation=False

@@ -19,7 +19,7 @@
 lockfile は devcontainer 側で更新する。host 側で更新すると devcontainer 専用プラグインの entry が落ちる可能性がある。
 本体の版と lockfile は両環境で揃える。
 
-旧配置からの移行は [共通の移行手順](common.md#旧定義からの移行)、開発用ツールの設定は [devcontainer](devcontainer.md) を参照。
+開発用ツールの設定は [devcontainer](devcontainer.md) を参照。
 
 ## サイドバー
 

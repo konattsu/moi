@@ -29,26 +29,13 @@ def render(destination, profile_destination=None, root=None):
     layout = settings["keyboard_layout"]
     if not re.fullmatch(r"[a-zA-Z0-9_-]+", layout):
         raise ValueError("keyboard_layout must be a single XKB layout name")
-    scratch = settings["scratchpad"]
-    if not (.25 <= scratch["width"] <= 1 and .25 <= scratch["height"] <= 1 and
-            0 <= scratch["top"] <= 160 and .5 <= scratch["opacity"] <= 1):
-        raise ValueError("Invalid scratchpad geometry or opacity")
-    reduced = "true" if settings.get("reduced_motion", False) else "false"
-    touchpad = settings["touchpad"]
-    if not touchpad["name"] or not (-1 <= touchpad["sensitivity"] <= 1 and
-                                   0 < touchpad["scroll_factor"] <= 10):
-        raise ValueError("Invalid touchpad name, sensitivity or scroll factor")
-    write_output(destination / "settings.lua", "return { keyboard_layout = " + json.dumps(layout) +
-                 ', touchpad_name = ' + json.dumps(touchpad["name"]) +
-                 f', touchpad_sensitivity = {touchpad["sensitivity"]}, touchpad_scroll_factor = {touchpad["scroll_factor"]}' +
-                 f', scratch_width = {scratch["width"]}, scratch_height = {scratch["height"]}, ' +
-                 f'scratch_top = {scratch["top"]}, scratch_opacity = {scratch["opacity"]}, reduced_motion = {reduced}' + " }\n")
     profile = (root / "config/fcitx-profile").read_text()
     profile = profile.replace("=us", "=" + layout).replace("=keyboard-us", "=keyboard-" + layout)
     write_output(destination / "fcitx-profile", profile)
     if profile_destination is not None:
         write_output(profile_destination, profile)
-    for name in ("shell.css", "waybar.css", "kitty.conf", "hyprlock.conf", "theme.lua", "gtk.css", "tuigreet.txt", "wallpaper.svg"):
+    templates = ("shell.css", "kitty.conf", "gtk.css", "wallpaper.svg", "waybar.css")
+    for name in templates:
         content = (root / "theme/templates" / name).read_text()
         for key, color in theme.items():
             content = content.replace("{{" + key + "}}", color)
@@ -64,7 +51,6 @@ def render(destination, profile_destination=None, root=None):
         svg.insert(0, ET.Comment("Moi: generated fill colour; original is in assets/" + source.parent.name + "."))
         write_output(destination / "icons" / source.name, ET.tostring(svg, encoding="unicode"))
     substitutions = {
-        "@icons@": str(destination.resolve() / "icons"),
         "@desktop@": shlex.quote(str(root.resolve() / "desktop.py")),
         "@status@": shlex.quote(str(root.resolve() / "status.py")),
     }

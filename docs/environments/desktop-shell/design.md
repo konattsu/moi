@@ -1,100 +1,21 @@
 # desktop-shell の設計
 
-[操作](usage.md) · [設定と適用](configuration.md) · [開発と検証](development.md)
+[構成とログイン](../desktop.md) · [操作](usage.md) · [設定](configuration.md) · [開発と検証](development.md)
 
-## 操作モデルと目的
+## セッションと UI
 
-縦に作業のまとまり（関心）を表す workspace、横にウィンドウの輪を置く。
-作業に合わせて関心を作成・切り出し・統合でき、並びと幅を保ったまま往復できる。
-無関係なウィンドウを通過する回数と、配置を整え直す手間を減らすための構成。
+UWSM は `niri-session` を起動し、niri が systemd に渡す `NIRI_SOCKET` を待つ。niri の起動設定から desktop-shell、swayidle、認証エージェントを起動する。Fcitx5 は XDG Autostart で起動し、ネイティブの GTK アプリは Wayland の text-input で接続する。Qt と X11 のアプリには UWSM の環境設定で Fcitx5 を指定する。
 
-workspace の番号は現在の並び順、内部 ID は関心の識別に使う。
-挿入・並べ替え後も所属と復帰先を保つため、この二つを分ける。
-空の workspace は自動削除せず、意図しない番号の変化を防ぐ。
+desktop-shell は GTK の layer shell で検索・ショートカット・確認・通知を表示する。同じプロセスが Waybar、クリップボード監視、壁紙を起動する。Waybar の状態表示は system の各サービスを参照し、通知の未読件数はユーザーの runtime ディレクトリから読む。検索で選んだアプリは UWSM の独立したユニットで起動する。
 
-## workspace と輪
+## 配置と Overview
 
-- workspace は現在位置の直後に作成する。切り出しでは現在の一枚も移す。
-- 統合では移動元の並びを保って統合先の末尾に追加し、移動元を削除する。
-- workspace を閉じるときは、中にウィンドウがあれば確認する。最後の workspace は残す。
-- 通常のウィンドウ移送は移動先のフォーカス位置の右へ挿入する。
-- 新しいウィンドウは現在の一枚の直後に置き、閉じた後は輪の次の一枚へ移る。
-- 直前の関心への復帰は内部 ID を使う。削除済みなら、それ以前に使った生存中の関心へ戻る。
+ウィンドウの配置・描画と Overview のプレビュー、マウス操作は niri が処理する。desktop-shell は Overview の開閉を IPC で購読し、操作可能な間だけ透過レイヤーでキー入力を受け取る。ウィンドウ検索と Overview の切替は先に開いていた画面を閉じてからフォーカスを移す。
 
-## 幅と表示範囲
+列幅の段階切替はフォーカス中のウィンドウの実幅を使い、次または前のプリセットを niri に指定する。タッチパッドの有効状態とフォーカス枠の表示は niri の include ファイルに反映する。workspace の削除は確認時に選択されていた ID を保持し、確定後にその workspace のウィンドウに終了を要求する。
 
-幅はウィンドウごとに作業領域の比率で保持し、移送・並べ替えでは変えない。
-初期幅と上限は作業領域の全幅で、縮小下限は1/12幅。全幅は fullscreen と区別する。
-Lua API ではアプリ固有の最小幅を取得できないため、下限は共通値を使う。
+## 検索と配色
 
-フォーカスと表示範囲は別の状態として持つ。
-移動先が全体表示されていれば配置を保ち、収まらなければ必要な分だけスクロールする。
-輪の末尾と先頭も隣接表示し、同じウィンドウを重複表示しない。
+検索結果は niri のウィンドウ一覧、デスクトップエントリ、cliphist、Web 検索 URL から組み立てる。入力中は取得済みの結果を再利用し、選択確定時に対象のウィンドウやアプリへ移る。入力と検索範囲の扱いは [検索モード](search-modes.md)を参照。
 
-「次を残り幅に合わせる」は、現在の幅を保って次の一枚だけを変更する。
-一枚だけの場合や、残り幅が縮小下限より狭い場合は変更しない。
-
-## 独自 Lua レイアウトを使う理由
-
-Hyprland 0.57.2 の標準 scrolling は端のある帯として配置する。循環設定は末尾から先頭へフォーカスを戻すが、末尾 D の右に先頭 A を隣接表示しない。標準側の列順・表示範囲と自前の輪を二重に管理するより、配置を Lua で管理する。
-
-また、標準の幅は列が持つため、workspace 間の移送でも希望幅を保持するにはウィンドウ単位の管理が必要になる。「次を残り幅に合わせる」も、現在の列を広げる標準の fit expand とは別の操作として扱う。
-
-判断の根拠は当時の [scrolling 実装](https://github.com/hyprwm/Hyprland/blob/v0.57.2/src/layout/algorithm/tiled/scrolling/ScrollingAlgorithm.cpp) と [表示範囲の計算](https://github.com/hyprwm/Hyprland/blob/v0.57.2/src/layout/algorithm/tiled/scrolling/ScrollTapeController.cpp)。
-
-## scratchpad と検索
-
-scratchpad は `backend.py` が管理する端末一枚。新規起動・既存 kitty の取り込み・表示・切り出しを同じ処理で扱う。
-通常列へ戻すと登録だけを解除して端末を残し、次の呼び出しでは新しい kitty を起動する。
-workspace の切替では表示だけを隠す。対象は全体のウィンドウ検索に含め、選択すると再表示する。
-
-サイズ・配置は `settings.json` の `scratchpad` 設定だけから決める。
-最大化・fullscreen を解除し、専用 workspace を表示してからフロート化・サイズ・位置を適用する。
-class による配置ルールは設けず、通常の kitty も同じ手順で取り込める。
-新規起動では Hyprland の起動ルールで、最初からフロート・所定サイズ・位置・fullscreen なしの状態を作る。
-ルールは class ではなく、その起動に発行されるトークンに適用し、UWSM のサービスへ明示的に引き渡す。
-サービス内で kitty の PID を取得し、初期状態になった窓を共通の表示処理へ渡す。
-kitty 0.51.1 では `--start-as normal` でも保存済みの最大化状態が復元され、初期配置後に再び最大化される。
-そのため、新規起動には `--override remember_window_size=no` を指定し、サイズ・最大化の復元を止めて Hyprland の配置に従わせる。
-既存の kitty の取り込みにはこの起動オプションは関係しない。
-fullscreen 要求を恒久的に抑制するルールは使わず、切り出した後は通常窓として fullscreen を使用できる。
-
-所有するウィンドウは instance ごとの runtime 内の `scratch.json` に address と PID を記録して識別する。
-操作はファイルロックで直列化し、連打中の重複起動を防ぐ。Lua は所有状態やサイズを保持しない。
-旧 Lua 共有 workspace に残った窓は、設定再読込時に閉じずに通常列へ戻す。
-
-ウィンドウ検索は現在の workspace 内と全体を切り替えられる。
-候補の選択中はフォーカスを変えず、確定時に移動する。
-
-## 実装と状態
-
-`environments/desktop/modules/desktop-shell/` 配下で責務を分ける。
-
-| ファイル | 責務 |
-| --- | --- |
-| `files/workspaces.lua` | 内部 ID・表示順・復帰先 |
-| `files/ring.lua` | 輪の順序・希望幅・表示範囲 |
-| `files/backend.py` | IPC・検索データ・scratchpad の状態と配置 |
-| `files/render_theme.py` | 共通配色から各形式の設定を生成 |
-
-再読込用の状態と UI 向けのスナップショットを、instance ごとの
-`XDG_RUNTIME_DIR/moi-workspaces-*.json.state` と `.json` に置く。
-設定再読込では状態を引き継ぎ、別ログインには復元しない。
-
-最大化・fullscreen を解除してからフロート化・リサイズする。
-表示上のサイズとコンポジター内部の状態が食い違うのを防ぐ。
-
-## 表示と配色
-
-UI は英語、ドキュメントは日本語。検索と一覧は入力欄と内容を中心に表示する。
-プレビューを取得できない場合はアイコンを使う。
-
-配色は `theme.json` の6色から生成し、各アプリでの二重管理を避ける。
-Material Icons の原本・ライセンス・[取得元](../../../environments/desktop/modules/desktop-shell/files/assets/material/UPSTREAM.md)を同梱し、描画用コピーを着色する。
-
-固定バーはタイル領域を確保し、表示の切り替えではアプリのフォーカスを維持する。
-通知は時間切れと既読を分け、ポップアップが消えても未確認件数を残す。
-
-輪の移動は横、関心の移動は表示順に沿った縦のスライドで示す。
-輪の境界ではウィンドウを画面外で回し、逆向きに画面中央を横切らせない。
-`reduced_motion` で移動の演出を無効にする。
+適用時に基本色から desktop-shell UI、kitty、GTK、壁紙、アイコンを `~/.config/moi-desktop/generated/` へ生成する。Waybar は専用のスタイルで同じ生成アイコンを参照する。Fcitx5 のトレイ用アイコンは hicolor にも配置する。

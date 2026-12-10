@@ -1,0 +1,23 @@
+[
+  {"keys": "Super (release)", "description": "Toggle search"},
+  {"keys": "Super + /", "description": "Keyboard shortcuts"},
+  {"keys": "Super + Space", "description": "Toggle Waybar"},
+  {"keys": "Super + B", "description": "Toggle touchpad"},
+  {"keys": "Super + O", "description": "Toggle workspace overview"},
+  {"keys": "Super + P", "description": "Search clipboard history"},
+  {"keys": "Super + F", "description": "Search windows in this workspace"},
+  {"keys": "Super + A", "description": "Search applications"},
+  {"keys": "Super + W", "description": "Search the web"},
+  {"keys": "Super + G / E", "description": "Open terminal / file manager"},
+  {"keys": "Super + H / L", "description": "Focus column left / right (wrap)"},
+  {"keys": "Super + J / K / Z", "description": "Focus workspace down / up / previous"},
+  {"keys": "Super + Alt + H / L", "description": "Move column left / right"},
+  {"keys": "Super + Alt + J / K", "description": "Move workspace down / up"},
+  {"keys": "Super + Shift + J / K / N", "description": "Send column to workspace down / up / last empty"},
+  {"keys": "Super + Ctrl + H / L", "description": "Previous / next column width preset"},
+  {"keys": "Super + Ctrl + J / K / T", "description": "Set column to half / full / available width"},
+  {"keys": "Super + Y / M / C", "description": "Toggle floating / fullscreen / close window"},
+  {"keys": "Super + R / S", "description": "Lock screen / screenshot focused monitor"},
+  {"keys": "Super + Shift + Esc / E", "description": "Quit session"},
+  {"keys": "Caps Lock", "description": "Toggle Japanese input"}
+]

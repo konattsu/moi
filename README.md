@@ -25,6 +25,8 @@ curl -fsSL https://raw.githubusercontent.com/konattsu/moi/main/install.sh \
 
 ## Usage
 
+環境別の構成は [environment 定義](docs/environments/common.md)を参照。
+
 よく使う操作:
 
 ```sh

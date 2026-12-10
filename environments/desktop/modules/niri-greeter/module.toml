@@ -1,0 +1,9 @@
+#:schema ../../../../schemas/module.schema.json
+name = "niri-greeter"
+depends_on = ["desktop-shell"]
+
+[[operations]]
+kind = "shell"
+when = { distro = ["arch"] }
+check = "test -f /usr/share/wayland-sessions/moi-niri-uwsm.desktop && cmp -s files/niri-uwsm.desktop /usr/share/wayland-sessions/moi-niri-uwsm.desktop"
+run = "sudo install -Dm644 files/niri-uwsm.desktop /usr/share/wayland-sessions/moi-niri-uwsm.desktop"

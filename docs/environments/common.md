@@ -1,6 +1,11 @@
 # environment 定義
 
-host は個人の Linux 環境、desktop は Arch desktop、devcontainer はコンテナ内の環境を管理する。
+| environment | 用途 |
+| --- | --- |
+| `host` | 個人の Linux 環境 |
+| [`devcontainer`](devcontainer.md) | コンテナ内の開発環境 |
+| [`desktop`](desktop.md) | niri を使う Arch Linux デスクトップ |
+
 共有 module はディレクトリの symlink で取り込む。定義形式は [仕様書](../moi/specification.md)を参照。
 
 ## 配布物と更新
@@ -24,9 +29,6 @@ host は個人の Linux 環境、desktop は Arch desktop、devcontainer はコ�
 - win32yank は WSL の x86_64 で導入する。
 - 追加リポジトリが必要な package は、登録から導入まで shell に記述する。
 
-## 旧定義からの移行
+## 適用前の確認
 
-plan で配置を確認し、管理記録のない既存ファイルや symlink と衝突する場合は退避・整理してから適用する。
-
-旧配置の `~/.local/share/moi/apps/lazygit`・`yazi`・`udev-gothic`、以前の Neovim・Zen の配置、
-include から外したファイルと記録は自動削除されない。
+`moi plan` で配置を確認する。既存のファイルや symlink との衝突が表示された場合は、内容を確認して退避・整理してから適用する。

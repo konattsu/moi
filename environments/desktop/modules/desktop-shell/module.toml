@@ -1,16 +1,17 @@
 #:schema ../../../../schemas/module.schema.json
 name = "desktop-shell"
-depends_on = ["udev-gothic", "nvim"]
-note = ["Waybar/swaync/fcitx5/hypridleの重複起動を外す。適用時は実行中のUIサービスだけを再起動する。詳細はdesktop-shell/README.md。"]
+depends_on = ["udev-gothic", "nvim", "keyd"]
 
 [packages]
 pacman = [
-    "hyprland", "uwsm", "kitty", "thunar", "waybar", "gtk3", "gtk-layer-shell", "python", "python-gobject",
+    "kitty", "thunar", "waybar", "gtk3", "gtk-layer-shell", "python", "python-gobject",
     "python-cairo", "wl-clipboard", "cliphist", "wireplumber", "brightnessctl",
     "networkmanager", "blueman", "pavucontrol", "xdg-utils", "fcitx5", "fcitx5-mozc",
-    "fcitx5-gtk", "fcitx5-qt", "hyprlock", "hypridle", "hyprpolkitagent", "swaybg", "librsvg", "grim", "ttf-ibm-plex",
-    "noto-fonts", "noto-fonts-cjk", "fontconfig", "glib2", "gsettings-desktop-schemas",
-    "xdg-desktop-portal", "xdg-desktop-portal-hyprland", "xdg-desktop-portal-gtk"
+    "fcitx5-gtk", "fcitx5-qt", "fcitx5-configtool", "mate-polkit", "swaybg",
+    "librsvg", "ttf-ibm-plex", "noto-fonts", "noto-fonts-cjk", "fontconfig", "glib2",
+    "gsettings-desktop-schemas",
+    "niri", "uwsm", "xwayland-satellite", "swayidle", "swaylock", "gnome-keyring",
+    "xdg-desktop-portal", "xdg-desktop-portal-gnome", "xdg-desktop-portal-gtk"
 ]
 
 [[operations]]
@@ -22,20 +23,9 @@ dst = "~/.config/moi-desktop/backend.py"
 [[operations]]
 kind = "file"
 when = { distro = ["arch"] }
-src = "files/ring.lua"
-dst = "~/.config/moi-desktop/ring.lua"
-
-[[operations]]
-kind = "file"
-when = { distro = ["arch"] }
-src = "files/workspaces.lua"
-dst = "~/.config/moi-desktop/workspaces.lua"
-
-[[operations]]
-kind = "file"
-when = { distro = ["arch"] }
 src = "files/desktop.py"
 dst = "~/.config/moi-desktop/desktop.py"
+mode = "755"
 
 [[operations]]
 kind = "file"
@@ -82,8 +72,8 @@ dst = "~/.config/moi-desktop/ui/widgets.py"
 [[operations]]
 kind = "file"
 when = { distro = ["arch"] }
-src = "files/ui/windows.py"
-dst = "~/.config/moi-desktop/ui/windows.py"
+src = "files/ui/niri_overview.py"
+dst = "~/.config/moi-desktop/ui/niri_overview.py"
 
 [[operations]]
 kind = "file"
@@ -112,18 +102,6 @@ dst = "~/.config/moi-desktop/config/settings.json"
 [[operations]]
 kind = "file"
 when = { distro = ["arch"] }
-src = "files/config/waybar.json"
-dst = "~/.config/moi-desktop/config/waybar.json"
-
-[[operations]]
-kind = "file"
-when = { distro = ["arch"] }
-src = "files/config/hypridle.conf"
-dst = "~/.config/moi-desktop/config/hypridle.conf"
-
-[[operations]]
-kind = "file"
-when = { distro = ["arch"] }
 src = "files/config/fcitx-profile"
 dst = "~/.config/moi-desktop/config/fcitx-profile"
 
@@ -136,38 +114,14 @@ dst = "~/.config/moi-desktop/theme/templates/shell.css"
 [[operations]]
 kind = "file"
 when = { distro = ["arch"] }
-src = "files/theme/templates/waybar.css"
-dst = "~/.config/moi-desktop/theme/templates/waybar.css"
-
-[[operations]]
-kind = "file"
-when = { distro = ["arch"] }
 src = "files/theme/templates/kitty.conf"
 dst = "~/.config/moi-desktop/theme/templates/kitty.conf"
 
 [[operations]]
 kind = "file"
 when = { distro = ["arch"] }
-src = "files/theme/templates/hyprlock.conf"
-dst = "~/.config/moi-desktop/theme/templates/hyprlock.conf"
-
-[[operations]]
-kind = "file"
-when = { distro = ["arch"] }
-src = "files/theme/templates/theme.lua"
-dst = "~/.config/moi-desktop/theme/templates/theme.lua"
-
-[[operations]]
-kind = "file"
-when = { distro = ["arch"] }
 src = "files/theme/templates/gtk.css"
 dst = "~/.config/moi-desktop/theme/templates/gtk.css"
-
-[[operations]]
-kind = "file"
-when = { distro = ["arch"] }
-src = "files/theme/templates/tuigreet.txt"
-dst = "~/.config/moi-desktop/theme/templates/tuigreet.txt"
 
 [[operations]]
 kind = "file"
@@ -192,6 +146,12 @@ kind = "file"
 when = { distro = ["arch"] }
 src = "files/assets/material/access_time.svg"
 dst = "~/.config/moi-desktop/assets/material/access_time.svg"
+
+[[operations]]
+kind = "file"
+when = { distro = ["arch"] }
+src = "files/assets/material/apps.svg"
+dst = "~/.config/moi-desktop/assets/material/apps.svg"
 
 [[operations]]
 kind = "file"
@@ -246,6 +206,12 @@ kind = "file"
 when = { distro = ["arch"] }
 src = "files/assets/material/dashboard.svg"
 dst = "~/.config/moi-desktop/assets/material/dashboard.svg"
+
+[[operations]]
+kind = "file"
+when = { distro = ["arch"] }
+src = "files/assets/material/filter_none.svg"
+dst = "~/.config/moi-desktop/assets/material/filter_none.svg"
 
 [[operations]]
 kind = "file"
@@ -338,6 +304,30 @@ src = "files/assets/material/wifi_off.svg"
 dst = "~/.config/moi-desktop/assets/material/wifi_off.svg"
 
 [[operations]]
+kind = "file"
+when = { distro = ["arch"] }
+src = "files/config/shortcuts.json"
+dst = "~/.config/moi-desktop/config/shortcuts.json"
+
+[[operations]]
+kind = "file"
+when = { distro = ["arch"] }
+src = "files/config/waybar.json"
+dst = "~/.config/moi-desktop/config/waybar.json"
+
+[[operations]]
+kind = "file"
+when = { distro = ["arch"] }
+src = "files/theme/templates/waybar.css"
+dst = "~/.config/moi-desktop/theme/templates/waybar.css"
+
+[[operations]]
+kind = "file"
+when = { distro = ["arch"] }
+src = "files/config/swayidle"
+dst = "~/.config/moi-desktop/config/swayidle"
+
+[[operations]]
 kind = "shell"
 when = { distro = ["arch"] }
 run = 'python3 "$HOME/.config/moi-desktop/backend.py" render "$HOME/.config/moi-desktop/generated" "$HOME/.config/fcitx5/profile"'
@@ -355,12 +345,6 @@ for icon in fcitx_mozc fcitx_mozc_hiragana; do
 done
 gtk-update-icon-cache -f -t "$icon_dir"
 '''
-
-[[operations]]
-kind = "file"
-when = { distro = ["arch"] }
-src = "files/config/hyprland.lua"
-dst = "~/.config/hypr/hyprland.lua"
 
 [[operations]]
 kind = "file"
@@ -387,6 +371,18 @@ src = "files/config/mozc.conf"
 dst = "~/.config/fcitx5/conf/mozc.conf"
 
 [[operations]]
+kind = "shell"
+when = { distro = ["arch"] }
+run = '''
+base=/usr/share/fcitx5/themes/default-dark
+theme="${XDG_DATA_HOME:-$HOME/.local/share}/fcitx5/themes/moi-dark"
+install -d "$theme"
+install -m 644 "$base"/*.svg "$theme/"
+sed -e '/^Name\[/d' -e 's/^Name=.*/Name=Moi Dark/' \
+    -e 's/^BorderWidth=2$/BorderWidth=1/' "$base/theme.conf" > "$theme/theme.conf"
+'''
+
+[[operations]]
 kind = "file"
 when = { distro = ["arch"] }
 src = "files/config/fcitx-classicui.conf"
@@ -403,12 +399,6 @@ kind = "file"
 when = { distro = ["arch"] }
 src = "files/config/gtk-settings.ini"
 dst = "~/.config/gtk-4.0/settings.ini"
-
-[[operations]]
-kind = "file"
-when = { distro = ["arch"] }
-src = "files/config/hyprland-portals.conf"
-dst = "~/.config/xdg-desktop-portal/hyprland-portals.conf"
 
 [[operations]]
 kind = "file"
@@ -451,13 +441,30 @@ marker = "moi:desktop:input"
 [[operations]]
 kind = "file"
 when = { distro = ["arch"] }
-src = "files/config/moi-desktop.service"
-dst = "~/.config/systemd/user/moi-desktop.service"
+src = "files/config/niri-session.sh"
+dst = "~/.local/bin/moi-niri-session"
+mode = "755"
 
 [[operations]]
-kind = "shell"
+kind = "file"
 when = { distro = ["arch"] }
-run = '''
-systemctl --user daemon-reload
-systemctl --user try-restart moi-desktop.service
-'''
+src = "files/config/niri-portals.conf"
+dst = "~/.config/xdg-desktop-portal/niri-portals.conf"
+
+[[operations]]
+kind = "file"
+when = { distro = ["arch"] }
+src = "files/config/moi-overview-focus.kdl"
+dst = "~/.config/niri/moi-overview-focus.kdl"
+
+[[operations]]
+kind = "file"
+when = { distro = ["arch"] }
+src = "files/config/moi-touchpad.kdl"
+dst = "~/.config/niri/moi-touchpad.kdl"
+
+[[operations]]
+kind = "file"
+when = { distro = ["arch"] }
+src = "files/config/niri.kdl"
+dst = "~/.config/niri/config.kdl"

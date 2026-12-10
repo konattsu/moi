@@ -1,0 +1,5 @@
+[Desktop Entry]
+Name=Niri (UWSM)
+Comment=Start Niri with Universal Wayland Session Manager
+Exec=uwsm start -N "Niri (UWSM)" -D niri -e -- niri-session
+Type=Application

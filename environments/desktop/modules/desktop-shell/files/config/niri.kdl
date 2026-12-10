@@ -1,0 +1,130 @@
+input {
+    keyboard {
+        xkb { layout "jp"; options "caps:menu"; }
+        repeat-delay 400
+        repeat-rate 30
+    }
+    touchpad {
+        tap
+        accel-speed 0.15
+        scroll-factor 0.8
+    }
+}
+
+include "moi-touchpad.kdl"
+
+output "eDP-1" { scale 2.0; }
+
+layout {
+    // Keep the gap and presets in sync with niri_overview.py's width calculations.
+    gaps 8
+    default-column-width { proportion 1.0; }
+    preset-column-widths {
+        proportion 0.25
+        proportion 0.5
+        proportion 0.75
+        proportion 1.0
+    }
+    border {
+        width 1
+        active-color "#9abbf1"
+        inactive-color "transparent"
+    }
+    focus-ring {
+        width 8
+        active-color "#9abbf1"
+        inactive-color "#9abbf1"
+    }
+    background-color "#1a1d23"
+}
+
+// The desktop shell updates the focus decorations in this include.
+include "moi-overview-focus.kdl"
+
+window-rule {
+    draw-border-with-background false
+    // Keep 100% column width and reserve space for borders even when an app opens maximized.
+    open-maximized-to-edges false
+}
+
+window-rule {
+    match app-id=r#"^(zen|zen-browser)$"#
+    geometry-corner-radius 8
+    clip-to-geometry true
+}
+
+overview { zoom 0.44; }
+
+animations {
+    slowdown 0.85
+    workspace-switch { duration-ms 150; curve "ease-out-cubic"; }
+    horizontal-view-movement { duration-ms 140; curve "ease-out-cubic"; }
+    window-movement { duration-ms 140; curve "ease-out-cubic"; }
+    window-resize { duration-ms 140; curve "ease-out-cubic"; }
+    window-open { duration-ms 120; curve "ease-out-quad"; }
+    window-close { duration-ms 120; curve "ease-out-quad"; }
+    overview-open-close { duration-ms 180; curve "ease-out-cubic"; }
+}
+
+environment {
+    GTK_IM_MODULE null
+    QT_IM_MODULE "fcitx"
+    XMODIFIERS "@im=fcitx"
+    LC_MESSAGES "C.UTF-8"
+}
+
+hotkey-overlay { skip-at-startup; }
+
+spawn-at-startup "/usr/lib/mate-polkit/polkit-mate-authentication-agent-1"
+spawn-at-startup "sh" "-c" "exec swayidle -w -C \"$HOME/.config/moi-desktop/config/swayidle\""
+spawn-at-startup "~/.config/moi-desktop/desktop.py" "start"
+
+binds {
+    // keyd sends F19 only when Super is released after a standalone press.
+    F19 repeat=false { spawn "~/.config/moi-desktop/desktop.py" "toggle-search"; }
+    Mod+Slash repeat=false { spawn "~/.config/moi-desktop/desktop.py" "shortcuts"; }
+    Mod+Shift+Slash repeat=false { spawn "~/.config/moi-desktop/desktop.py" "shortcuts"; }
+    Mod+Space repeat=false hotkey-overlay-title="Toggle Waybar" { spawn "~/.config/moi-desktop/desktop.py" "bar"; }
+    Mod+B repeat=false hotkey-overlay-title="Toggle touchpad" { spawn "~/.config/moi-desktop/desktop.py" "niri-touchpad"; }
+    Mod+G hotkey-overlay-title="Open terminal" { spawn "kitty"; }
+    Mod+E hotkey-overlay-title="Open file manager" { spawn "thunar"; }
+    Mod+O repeat=false { toggle-overview; }
+    Mod+P repeat=false hotkey-overlay-title="Search clipboard history" { spawn "~/.config/moi-desktop/desktop.py" "search-mode" "clip"; }
+    Mod+F repeat=false hotkey-overlay-title="Search this workspace" { spawn "~/.config/moi-desktop/desktop.py" "window-search" "current"; }
+    Mod+A repeat=false hotkey-overlay-title="Search applications" { spawn "~/.config/moi-desktop/desktop.py" "search-mode" "app"; }
+    Mod+W repeat=false hotkey-overlay-title="Search the web" { spawn "~/.config/moi-desktop/desktop.py" "search-mode" "web"; }
+    Mod+R hotkey-overlay-title="Lock screen" { spawn "swaylock" "-f" "-c" "1a1d23"; }
+    Mod+S hotkey-overlay-title="Save screenshot of focused monitor" { screenshot-screen; }
+    Mod+C repeat=false { close-window; }
+    Mod+M { fullscreen-window; }
+    Mod+Y { toggle-window-floating; }
+    Mod+Shift+Escape { quit; }
+    Mod+Shift+E { quit; }
+
+    Mod+H { focus-column-left-or-last; }
+    Mod+L { focus-column-right-or-first; }
+    Mod+J { focus-workspace-down; }
+    Mod+K { focus-workspace-up; }
+    Mod+Z { focus-workspace-previous; }
+    Mod+Alt+H { move-column-left; }
+    Mod+Alt+L { move-column-right; }
+    Mod+Alt+J { move-workspace-down; }
+    Mod+Alt+K { move-workspace-up; }
+    Mod+Shift+J { move-column-to-workspace-down; }
+    Mod+Shift+K { move-column-to-workspace-up; }
+    // niri clamps out-of-range indices to the last workspace on this output.
+    Mod+Shift+N hotkey-overlay-title="Move column to the empty workspace at the bottom" { move-column-to-workspace 255; }
+
+    Mod+Ctrl+H repeat=false hotkey-overlay-title="Previous column width preset" { spawn "~/.config/moi-desktop/desktop.py" "niri-width" "narrower"; }
+    Mod+Ctrl+L repeat=false hotkey-overlay-title="Next column width preset" { spawn "~/.config/moi-desktop/desktop.py" "niri-width" "wider"; }
+    Mod+Ctrl+J { set-column-width "50%"; }
+    Mod+Ctrl+K { set-column-width "100%"; }
+    Mod+Ctrl+T { expand-column-to-available-width; }
+
+    Menu { spawn "fcitx5-remote" "-t"; }
+    XF86AudioRaiseVolume allow-when-locked=true { spawn "wpctl" "set-volume" "-l" "1" "@DEFAULT_AUDIO_SINK@" "5%+"; }
+    XF86AudioLowerVolume allow-when-locked=true { spawn "wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "5%-"; }
+    XF86AudioMute allow-when-locked=true { spawn "wpctl" "set-mute" "@DEFAULT_AUDIO_SINK@" "toggle"; }
+    XF86MonBrightnessUp allow-when-locked=true { spawn "brightnessctl" "--class=backlight" "--min-value=5" "set" "5%+"; }
+    XF86MonBrightnessDown allow-when-locked=true { spawn "brightnessctl" "--class=backlight" "--min-value=5" "set" "5%-"; }
+}

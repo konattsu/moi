@@ -1,32 +1,117 @@
-* { font-family: "IBM Plex Sans", "Noto Sans", sans-serif; font-size: 12px; border-radius: 0; box-shadow: none; text-shadow: none; }
-window#waybar { background: {{surface}}; color: {{foreground}}; border: none; border-bottom: 1px solid alpha({{foreground}}, .1); border-radius: 0 0 10px 10px; }
-window#waybar.hidden { background: transparent; border-color: transparent; }
-#custom-workspaces { padding: 0 10px; color: {{muted}}; }
-#window { color: {{muted}}; padding: 0 10px; }
-#tray { padding: 0 8px; }
-#clock, #network, #bluetooth, #pulseaudio, #backlight, #battery, #custom-notifications, #custom-session {
-    background-repeat: no-repeat;
-    background-position: 7px center;
-    background-size: 16px 16px;
-    padding: 0 8px 0 28px;
-    margin: 0 2px;
-    min-width: 12px;
+* {
+    font-family: "IBM Plex Sans", "Noto Sans CJK JP", sans-serif;
+    font-size: 12px;
+    box-shadow: none;
+    text-shadow: none;
 }
-#clock { font-weight: 500; background-image: url("@icons@/access_time.svg"); }
+
+window#waybar {
+    background: #20242d;
+    color: #eef2fb;
+    border: 1px solid #424b5d;
+    border-radius: 0 0 10px 10px;
+}
+
+.modules-left { margin-left: 8px; }
+.modules-right { margin-right: 8px; }
+
+#workspaces {
+    margin: 5px 0;
+}
+
+#workspaces button {
+    min-height: 0;
+    padding: 0;
+    margin: 0 2px;
+    color: #b9c5d7;
+    background: #191d25;
+    border: 1px solid #424b5d;
+    border-radius: 3px;
+    font-weight: 500;
+    transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out;
+}
+
+/* Waybar packs the label at the start of a box inside each button. */
+#workspaces button label {
+    min-width: 20px;
+    min-height: 20px;
+}
+
+#workspaces button.active {
+    background: #35435a;
+    color: #eef2fb;
+}
+
+#workspaces button.focused {
+    background: #9abbf1;
+    color: #172233;
+    border-color: #9abbf1;
+}
+
+#clock {
+    font-family: "Noto Sans", sans-serif;
+    font-weight: 400;
+    font-feature-settings: "tnum";
+    padding: 0 12px;
+}
+
+#tray {
+    padding: 0 6px;
+}
+
+#network, #bluetooth, #pulseaudio, #backlight,
+#battery, #custom-notifications, #custom-session {
+    padding: 0 6px 0 24px;
+    margin: 4px 0;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background-repeat: no-repeat;
+    background-size: 14px 14px;
+    background-position: 6px center;
+}
+
 #network { background-image: url("@icons@/wifi.svg"); }
 #network.ethernet { background-image: url("@icons@/lan.svg"); }
 #network.disconnected { background-image: url("@icons@/wifi_off.svg"); }
 #bluetooth { background-image: url("@icons@/bluetooth.svg"); }
-#bluetooth.disabled, #bluetooth.off { background-image: url("@icons@/bluetooth_disabled.svg"); }
+#bluetooth.off { background-image: url("@icons@/bluetooth_disabled.svg"); }
 #pulseaudio { background-image: url("@icons@/volume_up.svg"); }
 #pulseaudio.muted { background-image: url("@icons@/volume_off.svg"); }
 #backlight { background-image: url("@icons@/light_mode.svg"); }
 #battery { background-image: url("@icons@/battery_full.svg"); }
 #battery.charging { background-image: url("@icons@/battery_charging_full.svg"); }
-#battery.warning { color: {{warning}}; }
-#battery.critical { color: {{error}}; background-image: url("@icons@/battery_alert.svg"); }
-#custom-notifications { background-image: url("@icons@/notifications.svg"); font-size: 11px; }
-#custom-notifications.quiet { color: {{muted}}; }
-#custom-session { background-image: url("@icons@/power_settings_new.svg"); padding-right: 4px; }
-tooltip { background: {{surface}}; border: 1px solid {{border}}; border-radius: 10px; }
-tooltip label { color: {{foreground}}; padding: 8px; }
+#battery.warning { color: #f1c981; }
+#battery.critical { color: #f5a5ae; background-image: url("@icons@/battery_alert.svg"); }
+#custom-notifications { background-image: url("@icons@/notifications.svg"); }
+#custom-notifications.pending { color: #acd0ff; font-weight: 700; }
+#custom-session {
+    background-image: url("@icons@/power_settings_new.svg");
+    padding-right: 4px;
+}
+
+#workspaces button:hover, #network:hover, #bluetooth:hover,
+#pulseaudio:hover, #backlight:hover, #custom-notifications:hover, #custom-session:hover {
+    background-color: #34415a;
+    color: #f3f6fc;
+    border-color: #697d9c;
+}
+
+#workspaces button:focus {
+    border-color: #eef2fb;
+}
+
+#workspaces button.focused:hover {
+    background-color: #b4cdf4;
+    color: #172233;
+}
+
+tooltip {
+    background: #20242d;
+    border: 1px solid #596881;
+    border-radius: 8px;
+}
+
+tooltip label {
+    color: #eef2fb;
+    padding: 6px;
+}

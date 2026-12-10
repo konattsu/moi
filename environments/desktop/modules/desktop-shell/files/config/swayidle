@@ -1,0 +1,5 @@
+timeout 300 'swaylock -f -c 1a1d23'
+timeout 600 'niri msg action power-off-monitors' resume 'niri msg action power-on-monitors'
+lock 'swaylock -f -c 1a1d23'
+before-sleep 'swaylock -f -c 1a1d23'
+after-resume 'niri msg action power-on-monitors'

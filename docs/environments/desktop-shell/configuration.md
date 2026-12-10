@@ -1,36 +1,25 @@
-# desktop-shell の設定と適用
+# desktop-shell の設定
 
-パスは [desktop-shell module](../../../environments/desktop/modules/desktop-shell) を基準とする。日常の操作は [操作](usage.md)、実装の構成は [開発と検証](development.md) を参照。
+[導入とログイン](../desktop.md#導入とログイン) · [日常の操作](usage.md)
 
-## 設定を変更する場所
+設定元は [desktop-shell の files/](../../../environments/desktop/modules/desktop-shell/files/) にある。
 
-| ファイル | 内容 |
+| 設定元 | 設定内容 |
 | --- | --- |
-| [files/config/settings.json](../../../environments/desktop/modules/desktop-shell/files/config/settings.json) | バーの初期固定表示、日本語キー配列、scratchpadの幅・高さ・位置・透過、壁紙、表示時間 |
-| [files/config/theme.json](../../../environments/desktop/modules/desktop-shell/files/config/theme.json) | 背景・文字・アクセント・警告・成功・エラーの6色 |
-| [files/config/waybar.json](../../../environments/desktop/modules/desktop-shell/files/config/waybar.json) | バーの項目とクリック操作 |
-| [files/config/hyprland.lua](../../../environments/desktop/modules/desktop-shell/files/config/hyprland.lua) | キー操作とウィンドウ配置 |
-| [files/workspaces.lua](../../../environments/desktop/modules/desktop-shell/files/workspaces.lua) / [files/ring.lua](../../../environments/desktop/modules/desktop-shell/files/ring.lua) | 関心の動的な順序・幅・輪の表示範囲 |
+| `config/niri.kdl` | キー割り当て、列幅、Overview、出力と入力。内蔵画面 `eDP-1` の倍率は 200% |
+| `config/shortcuts.json` | desktop-shell のショートカット一覧。キー割り当てを変えたときは合わせて更新する |
+| `config/settings.json` | 検索 URL、バーと通知の表示時間、バーの初期表示、壁紙、GTK UI のアニメーション、Fcitx5 プロファイルのキーボード配列 |
+| `config/waybar.json`、`theme/templates/waybar.css` | Waybar の項目と配色 |
+| `config/theme.json` | desktop-shell UI、kitty、GTK、壁紙、アイコンの基本色6色。形式は `#RRGGBB` |
+| `config/swayidle`、`config/niri-portals.conf` | ロック・消灯の条件、Portal の振り分け |
+| `config/kitty.conf`、`config/kitty-scrollback.lua` | kitty とスクロールバック閲覧の設定 |
+| `config/fcitx-*`、`config/mozc.conf` | 日本語入力のプロファイル・候補表示・変換設定 |
 
-配色は `theme.json` の6色から生成する。`generated/` は編集せず、repo の設定ファイルを変更する。
+Super 単押しや変換キーの置き換えは [keyd の設定](../../../environments/desktop/modules/keyd/files/default.conf)で管理する。
 
-## 入力と表示
-
-- キー配列: `keyboard_layout`（既定は `jp`）。Caps Lock で英数／日本語入力を切り替える。
-- タッチパッド: `touchpad.name` を `hyprctl devices` のデバイス名に合わせる。感度とスクロール倍率も設定できる。
-- バーの初期表示: `bar_pinned`。移動の演出: `reduced_motion`。
-- OS と変換候補はダーク配色。日本語フォントは Noto CJK JP、等幅は UDEV Gothic 35NF。
-
-## 適用
-
-repository ルートで実行する。
+リポジトリのルートから適用する。適用後にログインし直すと desktop-shell が更新されたコードと生成物を読み込む。
 
 ```sh
 moi -e desktop --source "file://$PWD" plan desktop-shell
 moi -e desktop --source "file://$PWD" apply desktop-shell
 ```
-
-既存の Waybar・通知デーモン・Fcitx5・hypridle・壁紙の重複起動を外す。
-適用時は実行中の `moi-desktop.service` を再起動する。初回導入や Hyprland・Portal の変更後は再ログインする。
-
-`nvim` と `udev-gothic` も依存として適用する。greetd の `/etc` 設定は手動で行う。
