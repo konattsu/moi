@@ -12,7 +12,7 @@ end
 local hooks, timers, provider = {}, {}, nil
 local windows, workspaces = {}, { [1] = { id = 1, name = "1", special = false } }
 local active, current, special, calls = nil, 1, nil, {}
-local animation, no_anim = nil, {}
+local animation, no_anim, seam_tags = nil, {}, {}
 local rebase_count = 0
 local function emit(event, ...)
     for _, fn in ipairs(hooks[event] or {}) do fn(...) end
@@ -23,7 +23,7 @@ local function reflow(id)
         if w.mapped and not w.floating and w.workspace.id == id then
             targets[#targets + 1] = { window = w, place = function(_, box)
                 if no_anim["address:" .. w.address] then
-                    assert(box.x + box.w <= .01 or box.x >= 1190 - .01,
+                    assert(box.x + box.w <= .01 or box.x >= 1200 - .01,
                         string.format("Rebase must stay offscreen: %s x=%.3f w=%.3f", w.address, box.x, box.w))
                     rebase_count = rebase_count + 1
                 end
@@ -31,7 +31,7 @@ local function reflow(id)
             end }
         end
     end
-    if #targets > 0 then provider.recalculate({ area = { x = 0, y = 0, w = 1190, h = 800 }, targets = targets }) end
+    if #targets > 0 then provider.recalculate({ area = { x = 0, y = 0, w = 1200, h = 800 }, targets = targets }) end
 end
 local function flush()
     local n = 0
@@ -95,6 +95,16 @@ hl = {
             no_anim[args.window] = args.value == "1" or nil
             -- The actual API refreshes every visible layout synchronously.
             reflow(current)
+        elseif action.path == "dsp.window.tag" and args.tag:match("moi%-ring%-seam%-") then
+            local sign, edge = args.tag:match("^([+-])moi%-ring%-seam%-(%a+)$")
+            if sign == "+" then
+                assert(not seam_tags[args.window], "A window should have only one seam edge")
+                seam_tags[args.window] = edge
+            else
+                assert(seam_tags[args.window] == edge)
+                seam_tags[args.window] = nil
+            end
+            reflow(current)
         elseif action.path == "dsp.window.move" then
             local w = assert(find(args.window))
             if not args.workspace then return { ok = true } end
@@ -112,6 +122,7 @@ hl = {
             if special == args then special = nil else special = args end
         elseif action.path == "dsp.window.close" then
             local w = assert(find(args.window)); w.mapped = false
+            seam_tags[args.window] = nil
             emit("window.close", w); reflow(w.workspace.id)
         elseif action.path == "dsp.window.fullscreen_state" then
             local w = assert(find(args.window)); w.fullscreen = 0
@@ -121,7 +132,7 @@ hl = {
 }
 local confirm
 moi_state = nil
-local moi = assert(loadfile(root .. "workspaces.lua"))(root, { confirm_delete = function(id) confirm = id end })
+local moi = assert(loadfile(root .. "workspaces.lua"))(root, { outer = 5, confirm_delete = function(id) confirm = id end })
 moi.initialize(); flush()
 local function action(name, value, address, follow)
     moi.action(name, value, address, follow); flush()
@@ -134,23 +145,33 @@ local function open(name, width_action)
     active = w
     reflow(current); emit("window.active", w); flush()
     near(w.box.w, 1190)
+    near(w.box.y, 5); near(w.box.h, 790)
     if width_action then action(width_action) end
     return w
 end
 local function select(w) action("focus", nil, w.address) end
-local A, B, C, D = open("a", "half"), open("b"), open("c", "half"), open("d", "half")
+local A = open("a", "half")
+assert(not next(seam_tags), "A single window has no seam")
+local B, C, D = open("b"), open("c", "half"), open("d", "half")
 select(C); action("right")
 assert(active == D)
 local cx, dx = C.box.x, D.box.x
 select(C); near(C.box.x, cx); near(D.box.x, dx)
 action("right"); action("right")
-assert(active == A); near(D.box.x, 0); near(A.box.x, 600)
-action("left"); assert(active == D); near(D.box.x, 0); near(A.box.x, 600)
-select(B); near(B.box.x, 0); near(B.box.w, 1190)
-action("left"); assert(active == A); near(A.box.x, 0); near(B.box.x, 600)
-action("fit-next"); near(B.box.w, 590); near(A.box.w, 590)
-action("right"); near(A.box.x, 0); near(B.box.x, 600)
-action("smaller"); near(B.box.w, 490)
+assert(active == A); near(D.box.x, 5); near(A.box.x - D.box.x - D.box.w, 5)
+assert(seam_tags["address:" .. D.address] == "right" and seam_tags["address:" .. A.address] == "left")
+action("left"); assert(active == D); near(D.box.x, 5); near(A.box.x, 602.5)
+assert(seam_tags["address:" .. D.address] == "right" and seam_tags["address:" .. A.address] == "left")
+select(B); near(B.box.x, 5); near(B.box.w, 1190)
+action("left"); assert(active == A); near(A.box.x, 5); near(B.box.x, 602.5)
+action("fit-next"); near(B.box.w, 592.5); near(A.box.w, 592.5)
+action("right"); near(A.box.x, 5); near(B.box.x, 602.5)
+local smaller_width = 1195 * (1 / 2 - 1 / 12) - 5
+action("smaller"); near(B.box.w, smaller_width)
+select(D); action("swap-right")
+assert(seam_tags["address:" .. A.address] == "right" and seam_tags["address:" .. D.address] == "left")
+action("swap-left")
+assert(seam_tags["address:" .. D.address] == "right" and seam_tags["address:" .. A.address] == "left")
 print("PASS: stationary focus, ring seam, clipping, widths and fitting the next window")
 
 for _, name in ipairs({ "left", "right" }) do
@@ -170,6 +191,7 @@ end
 assert(staged_reload)
 emit("config.unload")
 assert(not next(no_anim), "Reload must release overrides even before the staging timer fires")
+assert(not next(seam_tags), "Reload must remove the transient seam tags")
 flush()
 
 select(A)
@@ -186,7 +208,7 @@ select(B)
 action("split")
 assert(current == 2 and B.workspace.id == 2)
 assert(animation.style == "slidevert bottom")
-near(B.box.w, 490)
+near(B.box.w, smaller_width)
 action("back"); assert(current == 1)
 assert(animation.style == "slidevert top")
 action("back"); assert(current == 2)

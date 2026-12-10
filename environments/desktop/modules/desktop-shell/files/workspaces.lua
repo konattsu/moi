@@ -9,7 +9,8 @@ moi_state = state
 local api = {}
 local scheduled = false
 local placing = false
-local gap = options.gap or 10
+local gap = options.gap or 5
+local seam_edges = {}
 local default_width = 1
 local runtime = os.getenv("XDG_RUNTIME_DIR")
 local instance = (os.getenv("HYPRLAND_INSTANCE_SIGNATURE") or "default"):gsub("[^%w_-]", "_")
@@ -174,6 +175,33 @@ local function widths_for(ring)
     return widths
 end
 
+local function tag_seam(id, edge, enabled)
+    dispatch(hl.dsp.window.tag({ window = "address:" .. id,
+        tag = (enabled and "+" or "-") .. "moi-ring-seam-" .. edge }))
+end
+
+local function update_seam(ring)
+    local edges = {}
+    if #ring.order > 1 then
+        edges[ring.order[1]] = "left"
+        edges[ring.order[#ring.order]] = "right"
+    end
+    for id, previous in pairs(seam_edges) do
+        if previous.ring == ring and not edges[id] then
+            if window(id) then tag_seam(id, previous.edge, false) end
+            seam_edges[id] = nil
+        end
+    end
+    for id, edge in pairs(edges) do
+        local previous = seam_edges[id]
+        if not previous or previous.edge ~= edge then
+            if previous then tag_seam(id, previous.edge, false) end
+            tag_seam(id, edge, true)
+        end
+        seam_edges[id] = { ring = ring, edge = edge }
+    end
+end
+
 local function layout(ctx)
     if placing or #ctx.targets == 0 then return end
     local ws = ctx.targets[1].window.workspace
@@ -227,6 +255,7 @@ local function layout(ctx)
     -- of this calculation, and never retain compositor userdata in a timer.
     placing = true
     ring.rendered, ring.rebasing = positions, {}
+    update_seam(ring)
     if not options.reduced_motion and next(rebases) then
         local staged = {}
         for id, x in pairs(positions) do staged[id] = previous[id] or x end
@@ -430,6 +459,7 @@ hl.on("window.close", function(w)
             end
         end
         for _, ring in pairs(state.spaces) do ring:remove(address) end
+        seam_edges[address] = nil
         state.windows[address] = nil
     end
     hl.timer(function()
@@ -459,8 +489,12 @@ local function initialize()
 end
 hl.on("hyprland.start", initialize)
 hl.on("config.unload", function()
-    -- Reload cancels Lua timers; do not leave a staged window's override behind.
+    -- Reload cancels Lua timers; release the transient animation and seam state.
     placing = true
+    for id, previous in pairs(seam_edges) do
+        if window(id) then tag_seam(id, previous.edge, false) end
+    end
+    seam_edges = {}
     for _, ring in pairs(state.spaces) do
         ring.pending_motion = nil
         for id in pairs(ring.rebasing or {}) do

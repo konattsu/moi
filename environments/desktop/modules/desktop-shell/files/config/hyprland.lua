@@ -14,7 +14,7 @@ end
 
 -- The controller owns logical workspace order; compositor IDs remain stable.
 moi = assert(loadfile(root .. "workspaces.lua"))(root, {
-    outer = 10,
+    outer = 5,
     reduced_motion = settings.reduced_motion,
     confirm_delete = function(id)
         hl.exec_cmd(controller .. "confirm-workspace-delete " .. tostring(id))
@@ -58,6 +58,14 @@ hl.animation({ leaf = "specialWorkspace", enabled = not settings.reduced_motion,
 hl.layer_rule({ match = { namespace = "^moi-launcher$" }, no_anim = true })
 hl.window_rule({ match = { class = "^kitty$" }, tile = true })
 hl.window_rule({ match = { float = false }, rounding = 0 })
+for focused, base in pairs({ [true] = colors.accent, [false] = colors.border }) do
+    for edge, stop in pairs({ left = 1, right = 9 }) do
+        local stops = { base, base, base, base, base, base, base, base }
+        table.insert(stops, stop, "rgb(ffd728)")
+        hl.window_rule({ match = { tag = "moi-ring-seam-" .. edge, float = false, focus = focused },
+            border_color = { colors = stops, angle = 0 } })
+    end
+end
 -- Scratchpad geometry and ownership belong to backend.py, independent of class.
 hl.window_rule({ match = { tag = "moi-scratch" }, opacity = string.format("%.2f override %.2f override", settings.scratch_opacity, settings.scratch_opacity) })
 local function action(name, value)
