@@ -15,7 +15,8 @@
 | kitty／Thunar を起動 | Super+G / E |
 | 左右の列へ移動 | Super+H / L |
 | 下／上／直前の workspace へ移動 | Super+J / K / Z |
-| 列を左／右、workspace を下／上に並べ替え | Super+Alt+H / L / J / K |
+| workspace を下／上に並べ替え | Super+Alt+J / K |
+| 列を左／右に並べ替え | Super+Shift+H / L |
 | 列を下／上／末尾の空き workspace へ移動 | Super+Shift+J / K / N |
 | 列幅を前／次のプリセットに変更 | Super+Ctrl+H / L |
 | 列幅を半幅／全幅／空き幅に変更 | Super+Ctrl+J / K / T |
@@ -35,7 +36,8 @@ Overview ではプレビューをクリックしてウィンドウを選び、�
 | --- | --- |
 | 選択を移動 | H/J/K/L または矢印 |
 | 直前の workspace に戻る | Z |
-| 列を左／右、workspace を下／上に並べ替え | Alt+H / L / J / K |
+| workspace を下／上に並べ替え | Alt+J / K |
+| 列を左／右に並べ替え | Shift+H / L |
 | 列を下／上／末尾の空き workspace に送る | Shift+J / K / N |
 | 列幅を前／次のプリセットに変更 | Ctrl+H / L |
 | 列幅を半幅／全幅／空き幅に変更 | Ctrl+J / K / T |

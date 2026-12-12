@@ -370,12 +370,13 @@ def main():
                 overview_keys(
                     "-k", "y", "-k", "m", "-k", "j", "-k", "z", "-k", "c",
                     "-M", "alt", "-k", "h", "-k", "l", "-k", "j", "-k", "k", "-m", "alt",
-                    "-M", "shift", "-k", "j", "-k", "k", "-k", "n", "-m", "shift",
+                    "-M", "shift", "-k", "h", "-k", "l", "-k", "j", "-k", "k", "-k", "n", "-m", "shift",
                     "-M", "ctrl", "-k", "h", "-k", "l", "-k", "j", "-k", "k", "-k", "t", "-m", "ctrl",
                 )
                 assert actions[1:] == [
                     ("FocusWindowOrWorkspaceDown", {}), ("FocusWorkspacePrevious", {}), ("CloseWindow", {}),
-                    ("MoveColumnLeft", {}), ("MoveColumnRight", {}), ("MoveWorkspaceDown", {}), ("MoveWorkspaceUp", {}),
+                    ("MoveWorkspaceDown", {}), ("MoveWorkspaceUp", {}),
+                    ("MoveColumnLeft", {}), ("MoveColumnRight", {}),
                     ("MoveColumnToWorkspaceDown", {"focus": True}), ("MoveColumnToWorkspaceUp", {"focus": True}),
                     ("MoveColumnToWorkspace", {"reference": {"Index": 255}, "focus": True}),
                     ("SetWindowWidth", {"id": 101, "change": {"SetProportion": 25}}),

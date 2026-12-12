@@ -38,12 +38,12 @@ KEY_ACTIONS = {
         Gdk.KEY_KP_Enter: ("CloseOverview", {}),
     },
     Gdk.ModifierType.MOD1_MASK: {
-        Gdk.KEY_h: ("MoveColumnLeft", {}),
-        Gdk.KEY_l: ("MoveColumnRight", {}),
         Gdk.KEY_j: ("MoveWorkspaceDown", {}),
         Gdk.KEY_k: ("MoveWorkspaceUp", {}),
     },
     Gdk.ModifierType.SHIFT_MASK: {
+        Gdk.KEY_h: ("MoveColumnLeft", {}),
+        Gdk.KEY_l: ("MoveColumnRight", {}),
         Gdk.KEY_j: ("MoveColumnToWorkspaceDown", {"focus": True}),
         Gdk.KEY_k: ("MoveColumnToWorkspaceUp", {"focus": True}),
         # As in niri.kdl, niri clamps the index to the last workspace on this output.
