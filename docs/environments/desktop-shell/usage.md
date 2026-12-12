@@ -22,6 +22,7 @@
 | ロック／現在のモニターのスクリーンショット | Super+R / S |
 | セッション終了 | Super+Shift+Esc または Super+Shift+E |
 | 日本語入力を切り替える | Caps Lock |
+| Esc を送る | 変換+Ctrl+[ |
 
 ## ウィンドウと Overview
 
