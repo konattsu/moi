@@ -5,7 +5,7 @@ depends_on = ["core", "node", "fd"]
 
 [packages]
 apt = ["lua5.1", "luarocks", "ripgrep", "unzip", "wl-clipboard", "xclip"]
-pacman = ["lua51", "luarocks", "ripgrep", "unzip", "wl-clipboard", "xclip"]
+pacman = ["lua51", "luarocks", "neovim", "ripgrep", "unzip", "wl-clipboard", "xclip"]
 
 
 [env]
@@ -14,7 +14,7 @@ path_prepend = ["~/.local/bin"]
 
 [[operations]]
 kind = "archive"
-when = { arch = ["x86_64"] }
+when = { distro = ["debian"], arch = ["x86_64"] }
 dst = "~/.local/share/moi/apps/nvim"
 policy = "pinned"
 version = "0.12.4"
@@ -25,7 +25,7 @@ root = "nvim-linux-x86_64"
 
 [[operations]]
 kind = "archive"
-when = { arch = ["aarch64"] }
+when = { distro = ["debian"], arch = ["aarch64"] }
 dst = "~/.local/share/moi/apps/nvim"
 policy = "pinned"
 version = "0.12.4"
@@ -36,6 +36,7 @@ root = "nvim-linux-arm64"
 
 [[operations]]
 kind = "symlink"
+when = { distro = ["debian"] }
 target = "~/.local/share/moi/apps/nvim/bin/nvim"
 dst = "~/.local/bin/nvim"
 

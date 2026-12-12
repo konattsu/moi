@@ -3,6 +3,10 @@ name = "uv"
 depends_on = ["core", "zsh", "bash"]
 
 
+[packages]
+pacman = ["uv"]
+
+
 [env]
 path_prepend = ["~/.local/bin"]
 
@@ -19,6 +23,7 @@ mode = "755"
 
 [[operations]]
 kind = "shell"
+when = { distro = ["debian"] }
 run = '''
 curl -LsSf https://astral.sh/uv/install.sh | env UV_NO_MODIFY_PATH=1 sh
 '''
@@ -26,6 +31,7 @@ check = "command -v uv"
 
 [[operations]]
 kind = "shell"
+when = { distro = ["debian"] }
 run = '''
 uv generate-shell-completion bash > "$HOME/.local/share/bash-completion/completions/uv"
 '''
@@ -40,6 +46,7 @@ check = "test -f ~/.local/share/bash-completion/completions/uvx"
 
 [[operations]]
 kind = "shell"
+when = { distro = ["debian"] }
 run = '''
 uv generate-shell-completion zsh > "$HOME/.local/share/zsh/site-functions/_uv"
 '''

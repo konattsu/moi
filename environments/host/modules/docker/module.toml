@@ -5,6 +5,7 @@ note = ["Run `sudo usermod -aG docker $USER` to add your user to the docker grou
 
 
 [packages]
+apt = ["docker.io", "docker-buildx"]
 pacman = ["docker", "docker-compose", "docker-buildx"]
 
 
@@ -12,6 +13,9 @@ pacman = ["docker", "docker-compose", "docker-buildx"]
 kind = "shell"
 when = { distro = ["debian"] }
 run = '''
-curl -fsSL https://get.docker.com | sudo bash
+as_root=()
+(( EUID == 0 )) || as_root=(sudo)
+"${as_root[@]}" apt-get update
+"${as_root[@]}" apt-get install -y -- docker-compose
 '''
-check = "command -v docker"
+check = "/usr/bin/docker compose version >/dev/null 2>&1 || exit 1"

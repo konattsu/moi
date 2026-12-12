@@ -3,11 +3,14 @@ name = "node"
 depends_on = ["zsh", "bash"]
 
 
+[packages]
+pacman = ["nvm"]
+
+
 [env]
 path_export = '''
 {
-  export NVM_DIR="$HOME/.nvm"
-  . "$NVM_DIR/nvm.sh" --no-use
+  . files/load-nvm.sh
   nvm use --silent default
 } >&2
 printf '%s\0' "$PATH"
@@ -27,7 +30,13 @@ dst = "~/.bashrc"
 marker = "moi:node:nvm"
 
 [[operations]]
+kind = "directory"
+when = { distro = ["debian"] }
+path = "~/.nvm"
+
+[[operations]]
 kind = "shell"
+when = { distro = ["debian"] }
 check = "test -s \"$HOME/.nvm/nvm.sh\""
 run = '''
 curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.5/install.sh | PROFILE=/dev/null NVM_DIR="$HOME/.nvm" bash
@@ -36,8 +45,7 @@ curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.5/install.sh | PRO
 [[operations]]
 kind = "shell"
 check = '''
-export NVM_DIR="$HOME/.nvm"
-. "$NVM_DIR/nvm.sh" --no-use || exit 2
+. files/load-nvm.sh || exit 2
 if node_path="$(nvm which default)"; then
   test -x "${node_path%/node}/npm"
 else
@@ -50,8 +58,7 @@ else
 fi
 '''
 run = '''
-export NVM_DIR="$HOME/.nvm"
-. "$NVM_DIR/nvm.sh" --no-use
+. files/load-nvm.sh
 nvm install stable --latest-npm
 nvm alias default stable
 '''

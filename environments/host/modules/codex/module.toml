@@ -5,7 +5,7 @@ depends_on = ["node"]
 
 [packages]
 apt = ["bubblewrap"]
-pacman = ["bubblewrap"]
+pacman = ["openai-codex"]
 
 
 [[operations]]
@@ -21,5 +21,6 @@ mode = "600"
 
 [[operations]]
 kind = "shell"
+when = { distro = ["debian"] }
 run = "npm install -g @openai/codex"
 check = "command -v codex"

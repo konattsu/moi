@@ -5,36 +5,14 @@ depends_on = ["core", "fd", "lazygit"]
 
 [packages]
 apt = ["fzf", "hexyl", "imagemagick", "jq", "p7zip-full", "poppler-utils", "ripgrep", "wl-clipboard", "xclip", "zoxide"]
-pacman = ["fzf", "hexyl", "imagemagick", "jq", "p7zip", "poppler", "ripgrep", "wl-clipboard", "xclip", "zoxide"]
-
-
-[env]
-path_prepend = ["~/.local/bin"]
+pacman = ["7zip", "fzf", "hexyl", "imagemagick", "jq", "poppler", "ripgrep", "wl-clipboard", "xclip", "yazi", "zoxide"]
 
 
 [[operations]]
-kind = "archive"
-when = { arch = ["x86_64"] }
-dst = "~/.local/bin"
-policy = "pinned"
-version = "26.9.1"
-url = "https://github.com/sxyazi/yazi/releases/download/v26.9.1/yazi-x86_64-unknown-linux-gnu.zip"
-sha256 = "a02fe91d3304294048c681f010f1100856872a4e98ecf6927328e888d40a6ad2"
-format = "zip"
-root = "yazi-x86_64-unknown-linux-gnu"
-include = ["yazi", "ya"]
-
-[[operations]]
-kind = "archive"
-when = { arch = ["aarch64"] }
-dst = "~/.local/bin"
-policy = "pinned"
-version = "26.9.1"
-url = "https://github.com/sxyazi/yazi/releases/download/v26.9.1/yazi-aarch64-unknown-linux-gnu.zip"
-sha256 = "02807f08d6b589b65b7516a4e259d83f5995d7a23bb12b3a155141385b370b3a"
-format = "zip"
-root = "yazi-aarch64-unknown-linux-gnu"
-include = ["yazi", "ya"]
+kind = "shell"
+when = { distro = ["debian"] }
+check = "bash files/install-debian.sh check"
+run = "bash files/install-debian.sh apply"
 
 [[operations]]
 kind = "directory"

@@ -5,8 +5,8 @@ note = ["Run `chsh -s /bin/zsh` to set zsh as your default shell."]
 
 
 [packages]
-apt = ["fontconfig", "unzip", "vim", "zsh"]
-pacman = ["fontconfig", "unzip", "vim", "zsh"]
+apt = ["fontconfig", "unzip", "vim", "zsh", "zsh-autosuggestions", "zsh-syntax-highlighting"]
+pacman = ["fontconfig", "unzip", "vim", "zsh", "zsh-autosuggestions", "zsh-syntax-highlighting"]
 
 
 [env]
@@ -36,22 +36,6 @@ run = '''
 RUNZSH=no CHSH=no KEEP_ZSHRC=yes sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)"
 '''
 check = "test -d \"$HOME/.oh-my-zsh\""
-
-[[operations]]
-kind = "shell"
-run = '''
-mkdir -p "${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/plugins"
-git clone https://github.com/zsh-users/zsh-autosuggestions "${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/plugins/zsh-autosuggestions"
-'''
-check = "test -d \"${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/plugins/zsh-autosuggestions\""
-
-[[operations]]
-kind = "shell"
-run = '''
-mkdir -p "${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/plugins"
-git clone https://github.com/zsh-users/zsh-syntax-highlighting.git "${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/plugins/zsh-syntax-highlighting"
-'''
-check = "test -d \"${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/plugins/zsh-syntax-highlighting\""
 
 [[operations]]
 kind = "shell"

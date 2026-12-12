@@ -3,6 +3,11 @@ name = "cargo"
 depends_on = ["zsh", "bash"]
 
 
+[packages]
+apt = ["rustup"]
+pacman = ["rustup"]
+
+
 [env]
 path_prepend = ["~/.cargo/bin"]
 
@@ -21,7 +26,8 @@ marker = "moi:cargo"
 
 [[operations]]
 kind = "shell"
-run = '''
-curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+check = '''
+toolchains=$(/usr/bin/rustup toolchain list) || exit 2
+grep -Eq ' [(][^)]*\bdefault\b[^)]*[)]' <<< "$toolchains"
 '''
-check = "test -x \"$HOME/.cargo/bin/cargo\""
+run = "/usr/bin/rustup default stable"

@@ -8,31 +8,9 @@ fpath=("$HOME/.local/share/zsh/site-functions" $fpath)
 
 plugins=(
   git
-  zsh-syntax-highlighting
-  zsh-autosuggestions
 )
 
-source $ZSH/oh-my-zsh.sh
-
-ZSH_HIGHLIGHT_STYLES[precommand]='fg=#FFE673,bold,underline'
-
-ZSH_HIGHLIGHT_STYLES[command]='fg=#4BB3CE'
-ZSH_HIGHLIGHT_STYLES[builtin]='fg=#4BB3CE'
-ZSH_HIGHLIGHT_STYLES[alias]='fg=#4BB3CE'
-ZSH_HIGHLIGHT_STYLES[function]='fg=#4BB3CE'
-
-ZSH_HIGHLIGHT_STYLES[unknown-token]='fg=#D0669A'
-
-ZSH_HIGHLIGHT_STYLES[single-quoted-argument-unclosed]='fg=#FFC6E2'
-ZSH_HIGHLIGHT_STYLES[double-quoted-argument-unclosed]='fg=#FFC6E2'
-ZSH_HIGHLIGHT_STYLES[dollar-quoted-argument-unclosed]='fg=#FFC6E2'
-
-ZSH_HIGHLIGHT_STYLES[single-quoted-argument]='fg=#D8E9FC'
-ZSH_HIGHLIGHT_STYLES[double-quoted-argument]='fg=#D8E9FC'
-ZSH_HIGHLIGHT_STYLES[dollar-quoted-argument]='fg=#D8E9FC'
-
-ZSH_HIGHLIGHT_STYLES[globbing]='fg=#92F3A4'
-ZSH_HIGHLIGHT_STYLES[redirection]='fg=#92F3A4'
+source "$ZSH/oh-my-zsh.sh"
 
 # --- Prompt (oh-my-posh) ---
 export PATH="$HOME/.local/bin:$PATH"
@@ -88,3 +66,35 @@ setopt auto_cd
 if [[ -n "${WSL_DISTRO_NAME:-}" && "$PWD" == /mnt/* ]]; then
   cd "$HOME"
 fi
+
+# Arch installs the plugins under /usr/share/zsh/plugins, Debian under /usr/share.
+for plugin in zsh-autosuggestions zsh-syntax-highlighting; do
+  for plugin_root in /usr/share/zsh/plugins /usr/share; do
+    plugin_file="$plugin_root/$plugin/$plugin.zsh"
+    if [[ -r "$plugin_file" ]]; then
+      source "$plugin_file"
+      break
+    fi
+  done
+done
+unset plugin plugin_root plugin_file
+
+ZSH_HIGHLIGHT_STYLES[precommand]='fg=#FFE673,bold,underline'
+
+ZSH_HIGHLIGHT_STYLES[command]='fg=#4BB3CE'
+ZSH_HIGHLIGHT_STYLES[builtin]='fg=#4BB3CE'
+ZSH_HIGHLIGHT_STYLES[alias]='fg=#4BB3CE'
+ZSH_HIGHLIGHT_STYLES[function]='fg=#4BB3CE'
+
+ZSH_HIGHLIGHT_STYLES[unknown-token]='fg=#D0669A'
+
+ZSH_HIGHLIGHT_STYLES[single-quoted-argument-unclosed]='fg=#FFC6E2'
+ZSH_HIGHLIGHT_STYLES[double-quoted-argument-unclosed]='fg=#FFC6E2'
+ZSH_HIGHLIGHT_STYLES[dollar-quoted-argument-unclosed]='fg=#FFC6E2'
+
+ZSH_HIGHLIGHT_STYLES[single-quoted-argument]='fg=#D8E9FC'
+ZSH_HIGHLIGHT_STYLES[double-quoted-argument]='fg=#D8E9FC'
+ZSH_HIGHLIGHT_STYLES[dollar-quoted-argument]='fg=#D8E9FC'
+
+ZSH_HIGHLIGHT_STYLES[globbing]='fg=#92F3A4'
+ZSH_HIGHLIGHT_STYLES[redirection]='fg=#92F3A4'
