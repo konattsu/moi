@@ -1,0 +1,13 @@
+gui:
+  theme:
+    selectedLineBgColor:
+      - "#45475a"
+      - bold
+    inactiveViewSelectedLineBgColor:
+      - "#45475a"
+      - bold
+
+git:
+  paging:
+    colorArg: always
+    pager: delta --dark --hunk-header-style=omit --line-numbers --paging=never
