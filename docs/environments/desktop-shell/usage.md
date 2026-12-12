@@ -6,6 +6,7 @@
 
 | 操作 | 既定のキー |
 | --- | --- |
+| Super として使う | Windows キー、無変換 |
 | Global Search を開閉 | Super 単押しを離す |
 | クリップボード履歴／現在の workspace のウィンドウ／アプリ／Web を検索 | Super+P / F / A / W |
 | Overview／ショートカット一覧を開閉 | Super+O / Super+/ または Super+Shift+/ |
