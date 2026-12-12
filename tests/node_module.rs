@@ -6,8 +6,15 @@ fn node_check(home: &std::path::Path) -> std::process::Output {
     let check = module["operations"].as_array().unwrap().last().unwrap()["check"]
         .as_str()
         .unwrap();
+    let module_dir = tempfile::tempdir().unwrap();
+    let files_dir = module_dir.path().join("files");
+    std::fs::create_dir(&files_dir).unwrap();
+    let loader = include_str!("../environments/host/modules/node/files/load-nvm.sh")
+        .replace("/usr/share/nvm/nvm.sh", "files/system-nvm.sh");
+    std::fs::write(files_dir.join("load-nvm.sh"), loader).unwrap();
     std::process::Command::new("bash")
         .args(["--noprofile", "--norc", "-c", check])
+        .current_dir(module_dir.path())
         .env("HOME", home)
         .env_remove("BASH_ENV")
         .output()
