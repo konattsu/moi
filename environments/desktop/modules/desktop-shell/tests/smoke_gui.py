@@ -71,7 +71,8 @@ def main():
                 backend.render(source / "generated")
                 fixtures = {
                     "windows": [
-                        {"id": 101, "title": "backend.py — Editor", "app_id": "kitty", "workspace_id": 8},
+                        {"id": 101, "title": "backend.py — Editor", "app_id": "kitty", "workspace_id": 8,
+                         "is_floating": False, "layout": {"tile_size": [(width - 8) / 2 - 8, height]}},
                         {"id": 102, "title": "Research — Zen", "app_id": "zen", "workspace_id": 2},
                         {"id": 103, "title": "Development server", "app_id": "kitty", "workspace_id": 8},
                     ],
@@ -79,6 +80,8 @@ def main():
                         {"id": 8, "idx": 3, "name": None, "is_focused": True, "active_window_id": 101},
                         {"id": 2, "idx": 4, "name": None, "is_focused": False, "active_window_id": 102},
                     ],
+                    "focusedwindow": None,
+                    "focusedoutput": {"logical": {"width": width}},
                 }
                 backend.niri_json = fixtures.__getitem__
                 backend.get_level = lambda _: 42
@@ -87,6 +90,7 @@ def main():
                 spec.loader.exec_module(module)
                 from ui import app as app_module
                 from ui.niri_overview import Overview
+                from gi.repository import Gdk, Gtk
 
                 actions = []
 
@@ -94,29 +98,34 @@ def main():
                     def __init__(self, desktop, _socket_path):
                         self.desktop = desktop
                         self.is_open = False
+                        self.after_close = None
+                        self.confirming = False
+                        self.held_keys = set()
+                        self.windows = {}
+                        self.display = Gdk.Display.get_default()
+                        self.transparent = Gtk.CssProvider()
+                        self.transparent.load_from_data(b"window { background: transparent; }")
 
-                    def close_if_open(self, after_close=None):
-                        if not self.is_open:
-                            return False
-                        self.is_open = False
-                        if after_close:
-                            after_close()
-                        return True
+                    def schedule_focus_sync(self):
+                        pass
 
                     def action(self, name, **args):
                         actions.append((name, args))
                         if name == "OpenOverview":
-                            self.is_open = True
-                            self.desktop.close()
+                            self.set_open(True)
+                        elif name == "CloseOverview":
+                            self.set_open(False)
 
                     def request(self, request):
+                        if request == "OverviewState":
+                            return {request: {"is_open": self.is_open}}
                         return {request: fixtures[request.lower()]}
 
                 os.environ["NIRI_SOCKET"] = str(root / "runtime/niri-fixture.sock")
                 app_module.Overview = FixtureOverview
                 app = module.Desktop()
                 assert app.register(None)
-                from gi.repository import Gio, GLib, Gtk
+                from gi.repository import Gio, GLib
                 context = GLib.MainContext.default()
 
                 def spin(seconds=.2):
@@ -352,9 +361,36 @@ def main():
                 spin(.5)
                 assert actions == [("OpenOverview", {})]
                 assert not app.overlay.get_visible()
-                app.open_window_search("current")
-                spin(.4)
+
+                def overview_keys(*keys):
+                    keyboard = subprocess.Popen(["wtype", "-s", "80", *keys, "-s", "80"])
+                    spin(.4)
+                    assert keyboard.wait(timeout=2) == 0
+
+                overview_keys(
+                    "-k", "y", "-k", "m", "-k", "j", "-k", "z", "-k", "c",
+                    "-M", "alt", "-k", "h", "-k", "l", "-k", "j", "-k", "k", "-m", "alt",
+                    "-M", "shift", "-k", "j", "-k", "k", "-k", "n", "-m", "shift",
+                    "-M", "ctrl", "-k", "h", "-k", "l", "-k", "j", "-k", "k", "-k", "t", "-m", "ctrl",
+                )
+                assert actions[1:] == [
+                    ("FocusWindowOrWorkspaceDown", {}), ("FocusWorkspacePrevious", {}), ("CloseWindow", {}),
+                    ("MoveColumnLeft", {}), ("MoveColumnRight", {}), ("MoveWorkspaceDown", {}), ("MoveWorkspaceUp", {}),
+                    ("MoveColumnToWorkspaceDown", {"focus": True}), ("MoveColumnToWorkspaceUp", {"focus": True}),
+                    ("MoveColumnToWorkspace", {"reference": {"Index": 255}, "focus": True}),
+                    ("SetWindowWidth", {"id": 101, "change": {"SetProportion": 25}}),
+                    ("SetWindowWidth", {"id": 101, "change": {"SetProportion": 75}}),
+                    ("SetColumnWidth", {"change": {"SetProportion": 50}}),
+                    ("SetColumnWidth", {"change": {"SetProportion": 100}}),
+                    ("ExpandColumnToAvailableWidth", {}),
+                ], actions
+                overview_keys("-k", "o")
+                assert actions[-1] == ("CloseOverview", {}) and not app.niri_overview.is_open
+                app.niri_overview.action("OpenOverview")
+                spin()
+                overview_keys("-k", "f")
                 assert not app.niri_overview.is_open and app.mode == "search"
+                assert app.search_scope == "current" and app.search_workspace == 8
                 assert len(app.results.get_children()) == 2
                 app.close()
                 app.show("audio")

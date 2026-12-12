@@ -33,9 +33,15 @@ Overview ではプレビューをクリックしてウィンドウを選び、�
 | Overview 内の操作 | キー |
 | --- | --- |
 | 選択を移動 | H/J/K/L または矢印 |
+| 直前の workspace に戻る | Z |
+| 列を左／右、workspace を下／上に並べ替え | Alt+H / L / J / K |
+| 列を下／上／末尾の空き workspace に送る | Shift+J / K / N |
+| 列幅を前／次のプリセットに変更 | Ctrl+H / L |
+| 列幅を半幅／全幅／空き幅に変更 | Ctrl+J / K / T |
 | 選択したウィンドウに移る | Enter |
-| Overview を閉じる | Super 単押し、Esc、Ctrl+[ |
+| Overview を閉じる | O、Super 単押し、Esc、Ctrl+[ |
 | 選択したウィンドウを閉じる | C |
+| 選択中の workspace のウィンドウを検索 | F |
 | workspace の削除を確認する | D |
 
 ## 検索

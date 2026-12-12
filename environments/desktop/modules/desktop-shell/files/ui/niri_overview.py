@@ -21,18 +21,46 @@ WIDTH_TOLERANCE = 1  # Logical pixels to allow for fractional scaling and roundi
 
 
 KEY_ACTIONS = {
-    Gdk.KEY_h: "FocusColumnLeftOrLast",
-    Gdk.KEY_j: "FocusWindowOrWorkspaceDown",
-    Gdk.KEY_k: "FocusWindowOrWorkspaceUp",
-    Gdk.KEY_l: "FocusColumnRightOrFirst",
-    Gdk.KEY_Left: "FocusColumnLeftOrLast",
-    Gdk.KEY_Down: "FocusWindowOrWorkspaceDown",
-    Gdk.KEY_Up: "FocusWindowOrWorkspaceUp",
-    Gdk.KEY_Right: "FocusColumnRightOrFirst",
-    Gdk.KEY_Escape: "CloseOverview",
-    Gdk.KEY_Return: "CloseOverview",
-    Gdk.KEY_KP_Enter: "CloseOverview",
-    Gdk.KEY_c: "CloseWindow",
+    0: {
+        Gdk.KEY_h: ("FocusColumnLeftOrLast", {}),
+        Gdk.KEY_j: ("FocusWindowOrWorkspaceDown", {}),
+        Gdk.KEY_k: ("FocusWindowOrWorkspaceUp", {}),
+        Gdk.KEY_l: ("FocusColumnRightOrFirst", {}),
+        Gdk.KEY_Left: ("FocusColumnLeftOrLast", {}),
+        Gdk.KEY_Down: ("FocusWindowOrWorkspaceDown", {}),
+        Gdk.KEY_Up: ("FocusWindowOrWorkspaceUp", {}),
+        Gdk.KEY_Right: ("FocusColumnRightOrFirst", {}),
+        Gdk.KEY_z: ("FocusWorkspacePrevious", {}),
+        Gdk.KEY_c: ("CloseWindow", {}),
+        Gdk.KEY_o: ("CloseOverview", {}),
+        Gdk.KEY_Escape: ("CloseOverview", {}),
+        Gdk.KEY_Return: ("CloseOverview", {}),
+        Gdk.KEY_KP_Enter: ("CloseOverview", {}),
+    },
+    Gdk.ModifierType.MOD1_MASK: {
+        Gdk.KEY_h: ("MoveColumnLeft", {}),
+        Gdk.KEY_l: ("MoveColumnRight", {}),
+        Gdk.KEY_j: ("MoveWorkspaceDown", {}),
+        Gdk.KEY_k: ("MoveWorkspaceUp", {}),
+    },
+    Gdk.ModifierType.SHIFT_MASK: {
+        Gdk.KEY_j: ("MoveColumnToWorkspaceDown", {"focus": True}),
+        Gdk.KEY_k: ("MoveColumnToWorkspaceUp", {"focus": True}),
+        # As in niri.kdl, niri clamps the index to the last workspace on this output.
+        Gdk.KEY_n: ("MoveColumnToWorkspace", {"reference": {"Index": 255}, "focus": True}),
+    },
+    Gdk.ModifierType.CONTROL_MASK: {
+        Gdk.KEY_j: ("SetColumnWidth", {"change": {"SetProportion": 50}}),
+        Gdk.KEY_k: ("SetColumnWidth", {"change": {"SetProportion": 100}}),
+        Gdk.KEY_t: ("ExpandColumnToAvailableWidth", {}),
+        Gdk.KEY_bracketleft: ("CloseOverview", {}),
+    },
+}
+WIDTH_STEP_KEYS = {Gdk.KEY_h: "narrower", Gdk.KEY_l: "wider"}
+NON_REPEATING_KEYS = {
+    (0, Gdk.KEY_c), (0, Gdk.KEY_f), (0, Gdk.KEY_o),
+    (Gdk.ModifierType.CONTROL_MASK, Gdk.KEY_h),
+    (Gdk.ModifierType.CONTROL_MASK, Gdk.KEY_l),
 }
 
 
@@ -48,7 +76,7 @@ class Overview:
         self.is_open = False
         self.after_close = None
         self.confirming = False
-        self.close_key_held = False
+        self.held_keys = set()
         client = Gio.SocketClient.new()
         client.set_timeout(2)
         self.connection = client.connect(Gio.UnixSocketAddress.new(socket_path), None)
@@ -158,7 +186,16 @@ class Overview:
         self.write_config(self.touchpad_config, TOUCHPAD_ON if disabled else TOUCHPAD_OFF)
 
     def focused_width(self):
-        window = self.request("FocusedWindow")["FocusedWindow"]
+        if self.is_open:
+            # Overview takes keyboard focus. The workspace still tracks its selected window.
+            workspace = self.focused_workspace()
+            if not workspace or workspace["active_window_id"] is None:
+                return None
+            selected_id = workspace["active_window_id"]
+            windows = self.request("Windows")["Windows"]
+            window = next((window for window in windows if window["id"] == selected_id), None)
+        else:
+            window = self.request("FocusedWindow")["FocusedWindow"]
         if not window:
             return None
         output = self.request("FocusedOutput")["FocusedOutput"]
@@ -221,7 +258,7 @@ class Overview:
             for window in self.windows.values():
                 window.destroy()
             self.windows.clear()
-            self.close_key_held = False
+            self.held_keys.clear()
 
     def monitor_added(self, _display, monitor):
         if not self.captures_keys() or monitor in self.windows:
@@ -245,7 +282,7 @@ class Overview:
         window.connect("realize", lambda widget: widget.get_window().set_pass_through(True))
         window.connect("key-press-event", self.on_key)
         window.connect("key-release-event", self.on_key_release)
-        window.connect("focus-out-event", self.clear_close_key)
+        window.connect("focus-out-event", self.clear_held_keys)
         self.windows[monitor] = window
         window.show_all()
 
@@ -258,22 +295,22 @@ class Overview:
             return False
 
         modifiers = event.state & Gtk.accelerator_get_default_mod_mask()
-        if modifiers == Gdk.ModifierType.CONTROL_MASK and event.keyval == Gdk.KEY_bracketleft:
-            action = "CloseOverview"
-        elif not modifiers:
-            action = KEY_ACTIONS.get(event.keyval)
-        else:
-            return False
+        keyval = Gdk.keyval_to_lower(event.keyval)
+        if (modifiers, keyval) in NON_REPEATING_KEYS:
+            if event.hardware_keycode in self.held_keys:
+                return True
+            self.held_keys.add(event.hardware_keycode)
 
         try:
-            if event.keyval == Gdk.KEY_d:
+            if not modifiers and keyval == Gdk.KEY_d:
                 self.confirm_workspace_delete()
-            elif action == "CloseWindow":
-                if not self.close_key_held:
-                    self.close_key_held = True
-                    self.action(action)
-            elif action:
-                self.action(action)
+            elif not modifiers and keyval == Gdk.KEY_f:
+                self.desktop.open_window_search("current")
+            elif modifiers == Gdk.ModifierType.CONTROL_MASK and keyval in WIDTH_STEP_KEYS:
+                self.step_width(WIDTH_STEP_KEYS[keyval])
+            elif binding := KEY_ACTIONS.get(modifiers, {}).get(keyval):
+                action, options = binding
+                self.action(action, **options)
             else:
                 return False
         except (OSError, ValueError) as error:
@@ -281,11 +318,10 @@ class Overview:
         return True
 
     def on_key_release(self, _window, event):
-        if event.keyval == Gdk.KEY_c:
-            self.close_key_held = False
+        self.held_keys.discard(event.hardware_keycode)
 
-    def clear_close_key(self, _window, _event):
-        self.close_key_held = False
+    def clear_held_keys(self, _window, _event):
+        self.held_keys.clear()
 
     def focused_workspace(self):
         workspaces = self.request("Workspaces")["Workspaces"]

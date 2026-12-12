@@ -19,5 +19,17 @@
   {"keys": "Super + Y / M / C", "description": "Toggle floating / fullscreen / close window"},
   {"keys": "Super + R / S", "description": "Lock screen / screenshot focused monitor"},
   {"keys": "Super + Shift + Esc / E", "description": "Quit session"},
-  {"keys": "Caps Lock", "description": "Toggle Japanese input"}
+  {"keys": "Caps Lock", "description": "Toggle Japanese input"},
+  {"keys": "H / J / K / L or arrows", "description": "Overview: Move selection"},
+  {"keys": "Z", "description": "Overview: Focus previous workspace"},
+  {"keys": "Alt + H / L", "description": "Overview: Move column left / right"},
+  {"keys": "Alt + J / K", "description": "Overview: Move workspace down / up"},
+  {"keys": "Shift + J / K / N", "description": "Overview: Send column to workspace down / up / last empty"},
+  {"keys": "Ctrl + H / L", "description": "Overview: Previous / next column width preset"},
+  {"keys": "Ctrl + J / K / T", "description": "Overview: Set column to half / full / available width"},
+  {"keys": "Enter", "description": "Overview: Go to selected window"},
+  {"keys": "O / Esc / Ctrl + [", "description": "Overview: Close overview"},
+  {"keys": "C", "description": "Overview: Close selected window"},
+  {"keys": "F", "description": "Overview: Search windows in selected workspace"},
+  {"keys": "D", "description": "Overview: Confirm workspace deletion"}
 ]
