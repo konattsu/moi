@@ -1,0 +1,30 @@
+#:schema ../../../../schemas/module.schema.json
+name = "zathura"
+depends_on = ["udev-gothic"]
+
+[packages]
+pacman = ["glib2", "xdg-utils", "zathura", "zathura-pdf-mupdf"]
+
+
+[[operations]]
+kind = "file"
+when = { distro = ["arch"] }
+src = "files/zathurarc"
+dst = "~/.config/zathura/zathurarc"
+mode = "644"
+
+[[operations]]
+kind = "file"
+when = { distro = ["arch"] }
+src = "files/io.github.konattsu.MoiZathuraSandbox.desktop"
+dst = "~/.local/share/applications/io.github.konattsu.MoiZathuraSandbox.desktop"
+mode = "644"
+
+[[operations]]
+kind = "shell"
+when = { distro = ["arch"] }
+check = """
+default_app=$(xdg-mime query default application/pdf) || exit 2
+test "$default_app" = io.github.konattsu.MoiZathuraSandbox.desktop
+"""
+run = "gio mime application/pdf io.github.konattsu.MoiZathuraSandbox.desktop"

@@ -1,0 +1,39 @@
+set selection-clipboard clipboard
+set adjust-open width
+set window-title-basename true
+# Keep the family quoted in the generated GTK CSS.
+set font "'UDEV Gothic 35NF' 11"
+
+# Match the desktop-shell palette.
+set default-bg "#1A1D23"
+set default-fg "#FFFFFF"
+set statusbar-bg "#24272D"
+set statusbar-fg "#FFFFFF"
+set inputbar-bg "#24272D"
+set inputbar-fg "#FFFFFF"
+set completion-bg "#24272D"
+set completion-fg "#FFFFFF"
+set completion-group-bg "#2D3036"
+set completion-group-fg "#AFB0B2"
+set completion-highlight-bg "#9ABBF1"
+set completion-highlight-fg "#1A1D23"
+set index-bg "#1A1D23"
+set index-fg "#FFFFFF"
+set index-active-bg "#9ABBF1"
+set index-active-fg "#1A1D23"
+set notification-bg "#24272D"
+set notification-fg "#FFFFFF"
+set notification-warning-bg "#D9BC79"
+set notification-warning-fg "#1A1D23"
+set notification-error-bg "#E99A9F"
+set notification-error-fg "#1A1D23"
+set render-loading-bg "#1A1D23"
+set render-loading-fg "#AFB0B2"
+set highlight-color "rgba(154,187,241,0.4)"
+set highlight-active-color "rgba(217,188,121,0.6)"
+set highlight-fg "#1A1D23"
+
+# Use the same colors when page recoloring is toggled on.
+set recolor-lightcolor "#1A1D23"
+set recolor-darkcolor "#FFFFFF"
+set recolor-keephue true

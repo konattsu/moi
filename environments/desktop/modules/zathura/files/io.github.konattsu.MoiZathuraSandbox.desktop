@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Zathura (Sandbox)
+Exec=/usr/bin/zathura-sandbox -- %F
+Icon=org.pwmt.zathura
+Terminal=false
+NoDisplay=true
+Categories=Office;Viewer;
+MimeType=application/pdf;
