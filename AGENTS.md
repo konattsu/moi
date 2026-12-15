@@ -25,6 +25,8 @@ compile, testなどはここで回す.
 
 ref: [coding-rules.md](docs/development/coding-rules.md)
 
+デスクトップ環境を変更する際は、[デスクトップ開発の前提](docs/development/desktop.md)を参照する。
+
 ## その他
 
 - 同じエラー3回以上なら意識的に視野を広くして, アプローチ変えるなど.
