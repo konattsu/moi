@@ -12,6 +12,8 @@ import sys
 
 ROOT = Path(__file__).resolve().parent
 BRIGHTNESS_MIN = 5
+SCRATCHPAD_APP_ID = "moi-scratchpad"
+SCRATCHPAD_WORKSPACE = "scratchpad"
 
 
 def run(*args, data=None):
@@ -43,6 +45,7 @@ def search_windows():
     return [
         {**window, "workspace_name": workspaces.get(window["workspace_id"], "")}
         for window in niri_json("windows")
+        if window["app_id"] != SCRATCHPAD_APP_ID
     ]
 
 

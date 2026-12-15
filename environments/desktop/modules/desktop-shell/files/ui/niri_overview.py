@@ -5,6 +5,7 @@ import socket
 
 import backend
 from gi.repository import Gdk, Gio, GLib, Gtk, GtkLayerShell
+from .niri_scratchpad import WORKSPACE_ACTIONS
 
 
 FOCUS_RING_OFF = b"layout { focus-ring { off; }; }\n"
@@ -76,6 +77,7 @@ class Overview:
         self.is_open = False
         self.after_close = None
         self.confirming = False
+        self.deleting_workspaces = {}
         self.held_keys = set()
         client = Gio.SocketClient.new()
         client.set_timeout(2)
@@ -119,6 +121,18 @@ class Overview:
             event = json.loads(line)
             if "Err" in event:
                 raise ValueError(event["Err"])
+            if self.desktop.scratchpad:
+                try:
+                    self.desktop.scratchpad.observe(event)
+                except (OSError, ValueError) as error:
+                    self.desktop.error(f"Scratchpad: {error}")
+            if self.deleting_workspaces and event.keys() & {
+                "WorkspacesChanged", "WindowsChanged", "WindowClosed", "WindowOpenedOrChanged",
+            }:
+                try:
+                    self.finish_workspace_deletions()
+                except (OSError, ValueError) as error:
+                    self.desktop.error(f"Delete workspace: {error}")
             if state := event.get("OverviewOpenedOrClosed"):
                 self.set_open(state["is_open"])
             elif not self.is_open and event.keys() & {
@@ -310,7 +324,10 @@ class Overview:
                 self.step_width(WIDTH_STEP_KEYS[keyval])
             elif binding := KEY_ACTIONS.get(modifiers, {}).get(keyval):
                 action, options = binding
-                self.action(action, **options)
+                if action in WORKSPACE_ACTIONS and self.desktop.scratchpad:
+                    self.desktop.scratchpad.navigate(action, **options)
+                else:
+                    self.action(action, **options)
             else:
                 return False
         except (OSError, ValueError) as error:
@@ -329,27 +346,56 @@ class Overview:
 
     def confirm_workspace_delete(self):
         workspace = self.focused_workspace()
-        if not workspace or (workspace["active_window_id"] is None and not workspace["name"]):
+        if (not workspace or workspace["name"] == backend.SCRATCHPAD_WORKSPACE
+                or (workspace["active_window_id"] is None and not workspace["name"])):
             return
         identity = workspace["id"]
+
+        def delete_confirmed():
+            try:
+                self.delete_workspace(identity)
+            except (OSError, ValueError) as error:
+                self.desktop.error(f"Delete workspace: {error}")
+
         self.confirming = True
         self.desktop.show_confirmation(
             f"Workspace {workspace['name'] or workspace['idx']}",
             "Delete this workspace?", "Delete workspace",
-            lambda: self.desktop.later(lambda: self.delete_workspace(identity)),
-            "focus-windows-symbolic", "All windows in this workspace will be closed.",
+            delete_confirmed, "focus-windows-symbolic",
+            "Regular windows in this workspace will be closed. The scratchpad will be put away if open here.",
         )
 
     def delete_workspace(self, identity):
-        for window in self.request("Windows")["Windows"]:
-            if window["workspace_id"] == identity:
-                self.action("CloseWindow", id=window["id"])
-        # niri removes a dynamic workspace once it is empty and no longer selected.
         workspaces = self.request("Workspaces")["Workspaces"]
-        workspace = next((workspace for workspace in workspaces if workspace["id"] == identity), None)
-        if workspace is None:
+        workspace = next((ws for ws in workspaces if ws["id"] == identity), None)
+        if workspace is None or workspace["name"] == backend.SCRATCHPAD_WORKSPACE:
             return
-        if workspace["name"]:
-            self.action("UnsetWorkspaceName", reference={"Id": identity})
-        if workspace["is_focused"]:
-            self.action("FocusWorkspaceDown")
+        windows = [window for window in self.request("Windows")["Windows"] if window["workspace_id"] == identity]
+        scratchpad = self.desktop.scratchpad
+        # Park the terminal before sending any close requests. This shares the same
+        # main-loop ordering as the scratchpad shortcut and window-open events.
+        for window in windows:
+            if window["app_id"] == backend.SCRATCHPAD_APP_ID:
+                scratchpad.park(window, workspaces)
+        closing = {window["id"] for window in windows if window["app_id"] != backend.SCRATCHPAD_APP_ID}
+        for window_id in closing:
+            self.action("CloseWindow", id=window_id)
+        self.deleting_workspaces[identity] = closing
+        self.finish_workspace_deletions()
+
+    def finish_workspace_deletions(self):
+        workspaces = {ws["id"]: ws for ws in self.request("Workspaces")["Workspaces"]}
+        windows = self.request("Windows")["Windows"]
+        for identity, closing in list(self.deleting_workspaces.items()):
+            workspace = workspaces.get(identity)
+            remaining = {window["id"] for window in windows if window["workspace_id"] == identity}
+            if workspace is None or workspace["name"] == backend.SCRATCHPAD_WORKSPACE or remaining - closing:
+                del self.deleting_workspaces[identity]
+            elif not remaining:
+                del self.deleting_workspaces[identity]
+                # Keep the workspace available while clients handle their close requests.
+                # Once empty, niri removes it after it is unnamed and loses focus.
+                if workspace["name"]:
+                    self.action("UnsetWorkspaceName", reference={"Id": identity})
+                if workspace["is_focused"]:
+                    self.desktop.scratchpad.navigate("FocusWorkspaceDown", focused_id=identity)

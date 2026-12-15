@@ -58,6 +58,7 @@ class SearchTests(unittest.TestCase):
             {"id": 42, "title": "Draft", "app_id": "kitty", "workspace_id": 9},
             {"id": 43, "title": None, "app_id": None, "workspace_id": 3},
             {"id": 44, "title": "New", "app_id": "kitty", "workspace_id": None},
+            {"id": 45, "title": "Scratchpad", "app_id": "moi-scratchpad", "workspace_id": 9},
         ]
         reply = {"workspaces": workspaces, "windows": windows}
         with patch.object(backend, "niri_json", side_effect=reply.__getitem__):

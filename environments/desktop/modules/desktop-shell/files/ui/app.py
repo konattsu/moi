@@ -10,6 +10,7 @@ from .widgets import box, icon, label, style
 from gi.repository import Gdk, Gio, GLib, Gtk, GtkLayerShell
 from .search import SearchView
 from .niri_overview import Overview
+from .niri_scratchpad import Scratchpad, WORKSPACE_ACTIONS
 from .controls import ControlsView
 from .notifications import Notifications
 import backend
@@ -18,8 +19,12 @@ import backend
 class Desktop(SearchView, ControlsView, Notifications, Gtk.Application):
     def __init__(self):
         self.niri_overview = None
+        self.scratchpad = None
         super().__init__(application_id="io.github.konattsu.MoiNiri",
                          flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
+        workspace_action = Gio.SimpleAction.new("niri-workspace", GLib.VariantType.new("s"))
+        workspace_action.connect("activate", self.navigate_workspace)
+        self.add_action(workspace_action)
         self.state = backend.BarState()
         self.pool = ThreadPoolExecutor(max_workers=3)
         self.search_pool = ThreadPoolExecutor(max_workers=3)
@@ -74,6 +79,7 @@ class Desktop(SearchView, ControlsView, Notifications, Gtk.Application):
         self.connect("shutdown", self.shutdown)
         try:
             self.niri_overview = Overview(self, os.environ["NIRI_SOCKET"])
+            self.scratchpad = Scratchpad(self.niri_overview)
         except (GLib.Error, KeyError) as error:
             self.error(f"Overview event stream: {error}")
 
@@ -268,7 +274,12 @@ class Desktop(SearchView, ControlsView, Notifications, Gtk.Application):
     def do_command_line(self, command_line):
         args = command_line.get_arguments()[1:]
         action = args[0] if args else "start"
-        if action == "niri-width" and self.niri_overview and args[1:] in (["narrower"], ["wider"]):
+        if action == "scratchpad" and self.scratchpad and len(args) == 1:
+            if self.overlay.get_visible() or self.search_request is not None:
+                self.close()
+            if not self.niri_overview.close_if_open(self.toggle_scratchpad):
+                self.toggle_scratchpad()
+        elif action == "niri-width" and self.niri_overview and args[1:] in (["narrower"], ["wider"]):
             try:
                 self.niri_overview.step_width(args[1])
             except (OSError, ValueError) as error:
@@ -314,6 +325,21 @@ class Desktop(SearchView, ControlsView, Notifications, Gtk.Application):
         elif action != "start":
             return 2
         return 0
+
+    def toggle_scratchpad(self):
+        try:
+            self.scratchpad.toggle()
+        except (OSError, ValueError) as error:
+            self.error(f"Scratchpad: {error}")
+
+    def navigate_workspace(self, _action, parameter):
+        action = parameter.get_string()
+        if self.scratchpad and action in WORKSPACE_ACTIONS:
+            try:
+                options = {"focus": True} if action.startswith("MoveColumn") else {}
+                self.scratchpad.navigate(action, **options)
+            except (OSError, ValueError) as error:
+                self.error(f"Workspace: {error}")
 
     def shutdown(self, *_):
         if self.stopping:

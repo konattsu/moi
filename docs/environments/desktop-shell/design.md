@@ -12,7 +12,9 @@ desktop-shell は GTK の layer shell で検索・ショートカット・確認
 
 ウィンドウの配置・描画と Overview のプレビュー、マウス操作は niri が処理する。desktop-shell は Overview の開閉を IPC で購読し、操作可能な間だけ透過レイヤーでキー入力を受け取る。ウィンドウ検索と Overview の切替は先に開いていた画面を閉じてからフォーカスを移す。
 
-列幅の段階切替はフォーカス中のウィンドウの実幅を使い、次または前のプリセットを niri に指定する。タッチパッドの有効状態とフォーカス枠の表示は niri の include ファイルに反映する。workspace の削除は確認時に選択されていた ID を保持し、確定後にその workspace のウィンドウに終了を要求する。
+列幅の段階切替はフォーカス中のウィンドウの実幅を使い、次または前のプリセットを niri に指定する。タッチパッドの有効状態とフォーカス枠の表示は niri の include ファイルに反映する。workspace の削除は確認時に選択されていた ID を保持する。確定後に scratchpad を収納し、通常の窓が閉じて workspace が空になってから、隣の通常 workspace に移る。
+
+scratchpad は専用のアプリ ID で kitty を識別し、名前付き workspace と作業中の workspace の間で同じ窓を移す。workspace の構成が変わると、desktop-shell は退避先を末尾の空きの手前に置く。キー操作では退避先を飛ばし、バーと検索は niri の位置番号を使う。
 
 ## 検索と配色
 

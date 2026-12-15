@@ -78,6 +78,12 @@ dst = "~/.config/moi-desktop/ui/niri_overview.py"
 [[operations]]
 kind = "file"
 when = { distro = ["arch"] }
+src = "files/ui/niri_scratchpad.py"
+dst = "~/.config/moi-desktop/ui/niri_scratchpad.py"
+
+[[operations]]
+kind = "file"
+when = { distro = ["arch"] }
 src = "files/status.py"
 dst = "~/.config/moi-desktop/status.py"
 

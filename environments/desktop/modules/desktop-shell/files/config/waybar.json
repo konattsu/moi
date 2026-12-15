@@ -8,7 +8,7 @@
   "modules-left": ["niri/workspaces"],
   "modules-center": ["clock"],
   "modules-right": ["tray", "network", "bluetooth", "pulseaudio", "backlight", "battery", "custom/notifications", "custom/session"],
-  "niri/workspaces": {"format": "{index}", "hide-empty": true},
+  "niri/workspaces": {"format": "{index}", "hide-empty": true, "ignore-workspaces": ["^scratchpad$"]},
   "clock": {
     "format": "{:%m/%d %H:%M}",
     "tooltip-format": "{:%A, %d %B}\n\n<tt>{calendar}</tt>"

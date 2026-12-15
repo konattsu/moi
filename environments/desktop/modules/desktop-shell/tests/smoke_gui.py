@@ -77,8 +77,10 @@ def main():
                         {"id": 103, "title": "Development server", "app_id": "kitty", "workspace_id": 8},
                     ],
                     "workspaces": [
-                        {"id": 8, "idx": 3, "name": None, "is_focused": True, "active_window_id": 101},
-                        {"id": 2, "idx": 4, "name": None, "is_focused": False, "active_window_id": 102},
+                        {"id": 8, "idx": 3, "name": None, "output": "HEADLESS-1",
+                         "is_focused": True, "active_window_id": 101},
+                        {"id": 2, "idx": 4, "name": None, "output": "HEADLESS-1",
+                         "is_focused": False, "active_window_id": 102},
                     ],
                     "focusedwindow": None,
                     "focusedoutput": {"logical": {"width": width}},
@@ -387,6 +389,8 @@ def main():
                 ], actions
                 overview_keys("-k", "o")
                 assert actions[-1] == ("CloseOverview", {}) and not app.niri_overview.is_open
+                app.activate_action("niri-workspace", GLib.Variant("s", "FocusWorkspaceDown"))
+                assert actions[-1] == ("FocusWorkspaceDown", {}), actions
                 app.niri_overview.action("OpenOverview")
                 spin()
                 overview_keys("-k", "f")
@@ -451,7 +455,8 @@ def main():
                     text = visible_text(app.content)
                     assert "Workspace 3" in text, "Show the visible workspace number instead of its IPC ID"
                     assert "Delete this workspace?" in text
-                    assert "All windows in this workspace will be closed." in text
+                    assert ("Regular windows in this workspace will be closed. "
+                            "The scratchpad will be put away if open here.") in text
                     assert app.confirm_action_button.get_accessible().get_name() == "Delete workspace"
                     caption = app.confirm_action_button.get_child().get_children()[0]
                     assert not caption.get_layout().is_ellipsized(), "The full action must stay readable"
