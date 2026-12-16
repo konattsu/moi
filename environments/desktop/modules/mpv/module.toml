@@ -1,0 +1,13 @@
+#:schema ../../../../schemas/module.schema.json
+name = "mpv"
+depends_on = ["udev-gothic"]
+
+[packages]
+pacman = ["mpv"]
+
+[[operations]]
+kind = "file"
+when = { distro = ["arch"] }
+src = "files/mpv.conf"
+dst = "~/.config/mpv/mpv.conf"
+mode = "644"

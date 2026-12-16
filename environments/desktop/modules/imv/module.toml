@@ -1,0 +1,19 @@
+#:schema ../../../../schemas/module.schema.json
+name = "imv"
+depends_on = ["udev-gothic"]
+
+[packages]
+pacman = ["glib2", "imv"]
+
+[[operations]]
+kind = "file"
+when = { distro = ["arch"] }
+src = "files/config"
+dst = "~/.config/imv/config"
+mode = "644"
+
+[[operations]]
+kind = "shell"
+when = { distro = ["arch"] }
+check = "bash files/default-image-viewer.sh check"
+run = "bash files/default-image-viewer.sh apply"

@@ -1,6 +1,6 @@
 # desktop environment
 
-Arch Linux 用。host の共有 module に、niri セッションを構成する `desktop-shell`、ログイン項目を登録する `niri-greeter`、keyd、Zen、Zathura、UDEV Gothic を加える。
+Arch Linux 用
 
 [日常の操作](desktop-shell/usage.md) · [設定と適用](desktop-shell/configuration.md) · [設計](desktop-shell/design.md)
 

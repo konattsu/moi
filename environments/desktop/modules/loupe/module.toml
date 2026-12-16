@@ -1,0 +1,5 @@
+#:schema ../../../../schemas/module.schema.json
+name = "loupe"
+
+[packages]
+pacman = ["loupe"]

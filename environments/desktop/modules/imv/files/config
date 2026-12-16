@@ -1,0 +1,6 @@
+[options]
+background = 1A1D23
+scaling_mode = shrink
+overlay_font = UDEV Gothic 35NF:18
+overlay_background_color = 24272D
+overlay_position_bottom = true
