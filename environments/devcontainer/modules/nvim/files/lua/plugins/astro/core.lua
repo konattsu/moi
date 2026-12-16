@@ -50,7 +50,7 @@ return {
         ["<Leader>te"] = { "<Cmd>ToggleTerm direction=float<CR>", desc = "ToggleTerm float" },
         ["q"] = { "<cmd>quit<cr>", desc = "Quit window" },
         ["<F2>"] = { "q", desc = "Record macro" },
-        ["<A-z>"] = {
+        ["<Leader>uw"] = {
           function()
             vim.wo.wrap = not vim.wo.wrap
             vim.wo.linebreak = false
@@ -69,6 +69,11 @@ return {
           end,
           desc = "Close buffer from tabline",
         },
+      },
+      i = {
+        -- Also suppress Neovim's built-in keyword completion on these keys.
+        ["<C-n>"] = { "<Nop>" },
+        ["<C-p>"] = { "<Nop>" },
       },
     },
   },

@@ -182,6 +182,12 @@ mode = "644"
 
 [[operations]]
 kind = "file"
+src = "files/lua/plugins/blink.lua"
+dst = "~/.config/nvim/lua/plugins/blink.lua"
+mode = "644"
+
+[[operations]]
+kind = "file"
 src = "files/lua/plugins/chezmoi.lua"
 dst = "~/.config/nvim/lua/plugins/chezmoi.lua"
 mode = "644"

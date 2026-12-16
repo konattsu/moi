@@ -27,6 +27,22 @@ vim.api.nvim_create_autocmd("VimLeavePre", {
   desc = "Save Neo-tree sidebar width on exit",
 })
 
+local function set_tree_numbers(winid, visible)
+  local options = vim.wo[winid][0]
+  options.number = visible
+  options.relativenumber = visible
+end
+
+vim.api.nvim_create_autocmd({ "WinEnter", "WinLeave", "BufEnter", "BufLeave" }, {
+  group = vim.api.nvim_create_augroup("NeoTreeLineNumbers", { clear = true }),
+  callback = function(args)
+    if vim.bo[args.buf].filetype == "neo-tree" then
+      set_tree_numbers(vim.api.nvim_get_current_win(), args.event == "WinEnter" or args.event == "BufEnter")
+    end
+  end,
+  desc = "Show Neo-tree line numbers in the focused window",
+})
+
 local function show_tree(source)
   vim.schedule(function()
     require("neo-tree.command").execute {
@@ -79,6 +95,7 @@ return {
         {
           event = "neo_tree_window_after_open",
           handler = function(args)
+            set_tree_numbers(args.winid, args.winid == vim.api.nvim_get_current_win())
             if args.position ~= "left" then return end
             sidebar_winid = args.winid
             vim.api.nvim_win_set_width(sidebar_winid, math.min(sidebar_width, math.max(1, vim.o.columns - 20)))
