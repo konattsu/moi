@@ -87,7 +87,11 @@ class ScratchpadTests(unittest.TestCase):
             self.scratchpad.toggle()
             self.scratchpad.toggle()
             self.scratchpad.observe({"WindowOpenedOrChanged": {"window": self.window}})
-        spawn.assert_called_once()
+        spawn.assert_called_once_with(
+            "kitty", "--single-instance", "--instance-group", "moi-scratchpad",
+            "--wait-for-single-instance-window-close", "--app-id", "moi-scratchpad",
+            "-o", "background_opacity=0.90",
+        )
         self.action.assert_called_with("FocusWindow", id=40)
         self.assertFalse(self.scratchpad.launch_timeout)
 

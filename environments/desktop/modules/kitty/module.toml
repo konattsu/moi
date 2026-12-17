@@ -16,6 +16,12 @@ dst = "~/.config/kitty/kitty.conf"
 [[operations]]
 kind = "file"
 when = { distro = ["arch"] }
+src = "files/kitty.desktop"
+dst = "~/.local/share/applications/kitty.desktop"
+
+[[operations]]
+kind = "file"
+when = { distro = ["arch"] }
 src = "files/colors.conf"
 dst = "~/.config/kitty/colors.conf"
 

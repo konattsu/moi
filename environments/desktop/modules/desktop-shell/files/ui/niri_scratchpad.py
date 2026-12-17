@@ -130,7 +130,11 @@ class Scratchpad:
         window = next((win for win in self.overview.request("Windows")["Windows"]
                        if win["app_id"] == backend.SCRATCHPAD_APP_ID), None)
         if window is None:
-            backend.spawn("kitty", "--app-id", backend.SCRATCHPAD_APP_ID, "-o", "background_opacity=0.90")
+            backend.spawn(
+                "kitty", "--single-instance", "--instance-group", backend.SCRATCHPAD_APP_ID,
+                "--wait-for-single-instance-window-close", "--app-id", backend.SCRATCHPAD_APP_ID,
+                "-o", "background_opacity=0.90",
+            )
             self.launch_workspace = current["id"]
             self.launch_timeout = GLib.timeout_add_seconds(5, self.expire_launch)
         elif window["workspace_id"] == current["id"]:

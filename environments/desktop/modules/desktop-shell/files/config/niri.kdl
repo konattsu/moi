@@ -13,6 +13,8 @@ window-rule {
 }
 
 spawn-at-startup "~/.config/moi-desktop/desktop.py" "start"
+// Keep only Kitty ready at login. The first visible terminal starts Zsh and can prompt for keys.
+spawn-at-startup "kitty" "--single-instance" "--instance-group" "moi-terminal" "--start-as=hidden" "/usr/bin/sleep" "infinity"
 
 binds {
     // keyd sends F19 only when Super is released after a standalone press.
@@ -21,7 +23,7 @@ binds {
     Mod+Shift+Slash repeat=false { spawn "~/.config/moi-desktop/desktop.py" "shortcuts"; }
     Mod+Space repeat=false hotkey-overlay-title="Toggle Waybar" { spawn "~/.config/moi-desktop/desktop.py" "bar"; }
     Mod+B repeat=false hotkey-overlay-title="Toggle touchpad" { spawn "~/.config/moi-desktop/desktop.py" "niri-touchpad"; }
-    Mod+G hotkey-overlay-title="Open terminal" { spawn "kitty"; }
+    Mod+G hotkey-overlay-title="Open terminal" { spawn "kitty" "--single-instance" "--instance-group" "moi-terminal"; }
     Mod+U repeat=false hotkey-overlay-title="Toggle scratchpad terminal" { spawn "~/.config/moi-desktop/desktop.py" "scratchpad"; }
     Mod+E hotkey-overlay-title="Open file manager" { spawn "thunar"; }
     Mod+P repeat=false hotkey-overlay-title="Search clipboard history" { spawn "~/.config/moi-desktop/desktop.py" "search-mode" "clip"; }
