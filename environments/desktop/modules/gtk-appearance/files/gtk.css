@@ -1,0 +1,17 @@
+@define-color theme_bg_color #1A1D23;
+@define-color theme_fg_color #FFFFFF;
+@define-color theme_base_color #1A1D23;
+@define-color theme_text_color #FFFFFF;
+@define-color theme_selected_bg_color #9ABBF1;
+@define-color theme_selected_fg_color #1A1D23;
+@define-color accent_bg_color #9ABBF1;
+@define-color accent_fg_color #1A1D23;
+@define-color accent_color #9ABBF1;
+@define-color warning_color #D9BC79;
+@define-color error_color #E99A9F;
+@define-color success_color #8BB7A0;
+window, dialog, popover, menu { background-color: #1A1D23; color: #FFFFFF; }
+button, entry { border-radius: 6px; box-shadow: none; }
+headerbar { box-shadow: none; }
+popover, menu { border-radius: 10px; box-shadow: none; }
+selection { background-color: #9ABBF1; color: #1A1D23; }

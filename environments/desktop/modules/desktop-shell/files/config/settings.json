@@ -3,7 +3,5 @@
   "bar_timeout_ms": 2000,
   "bar_pinned": true,
   "notification_timeout_ms": 6000,
-  "keyboard_layout": "jp",
-  "reduced_motion": false,
-  "wallpaper": "generated/wallpaper.svg"
+  "reduced_motion": false
 }

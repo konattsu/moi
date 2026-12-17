@@ -6,16 +6,13 @@
 
 | 設定元 | 設定内容 |
 | --- | --- |
-| `config/niri.kdl` | キー割り当て、列幅、Overview、出力と入力。内蔵画面 `eDP-1` の倍率は 200% |
+| `config/niri.kdl` | シェルの起動、操作用のキー割り当て、scratchpad の窓ルール |
 | `config/shortcuts.json` | desktop-shell のショートカット一覧。キー割り当てを変えたときは合わせて更新する |
-| `config/settings.json` | 検索 URL、バーと通知の表示時間、バーの初期表示、壁紙、GTK UI のアニメーション、Fcitx5 プロファイルのキーボード配列 |
+| `config/settings.json` | 検索 URL、バーと通知の表示時間、バーの初期表示、シェル UI のアニメーション |
 | `config/waybar.json`、`theme/templates/waybar.css` | Waybar の項目と配色 |
-| `config/theme.json` | desktop-shell UI、kitty、GTK、壁紙、アイコンの基本色6色。形式は `#RRGGBB` |
-| `config/swayidle`、`config/niri-portals.conf` | ロック・消灯の条件、Portal の振り分け |
-| `config/kitty.conf`、`config/kitty-scrollback.lua` | kitty とスクロールバック閲覧の設定 |
-| `config/fcitx-*`、`config/mozc.conf` | 日本語入力のプロファイル・候補表示・変換設定 |
+| `config/theme.json` | シェルと Waybar、アイコンの基本色6色。形式は `#RRGGBB` |
 
-Super 単押しや変換キーの置き換えは [keyd の設定](../../../environments/desktop/modules/keyd/files/default.conf)で管理する。
+出力・配置・ロック・壁紙は [niri セッション](../niri-session.md#設定)、Super 単押しや変換キーの置き換えは [keyd の設定](../../../environments/desktop/modules/keyd/files/default.conf)で管理する。端末、日本語入力、GTK アプリの外観には [個別の設定](../desktop.md#コンポーネント)がある。
 
 リポジトリのルートから適用する。適用後にログインし直すと desktop-shell が更新されたコードと生成物を読み込む。
 

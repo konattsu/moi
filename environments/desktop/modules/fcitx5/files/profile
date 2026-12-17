@@ -1,10 +1,10 @@
 [Groups/0]
 Name=Default
-Default Layout=us
+Default Layout=jp
 DefaultIM=mozc
 
 [Groups/0/Items/0]
-Name=keyboard-us
+Name=keyboard-jp
 Layout=
 
 [Groups/0/Items/1]

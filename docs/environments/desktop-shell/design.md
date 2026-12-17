@@ -2,11 +2,13 @@
 
 [構成とログイン](../desktop.md) · [操作](usage.md) · [設定](configuration.md) · [開発と検証](development.md)
 
-## セッションと UI
+## desktop-shell の起動
 
-UWSM は `niri-session` を起動し、niri が systemd に渡す `NIRI_SOCKET` を待つ。niri の起動設定から desktop-shell、swayidle、認証エージェントを起動する。Fcitx5 は XDG Autostart で起動し、ネイティブの GTK アプリは Wayland の text-input で接続する。Qt と X11 のアプリには UWSM の環境設定で Fcitx5 を指定する。
+niri は [セッションの起動時](../niri-session.md#起動)に、シェルの KDL にある `spawn-at-startup` から `~/.config/moi-desktop/desktop.py start` を実行する。desktop-shell は niri から `WAYLAND_DISPLAY` と `NIRI_SOCKET` を引き継ぐ。Fcitx5 は XDG Autostart で並行して起動する。 [シェルの起動設定](../../../environments/desktop/modules/desktop-shell/files/config/niri.kdl)
 
-desktop-shell は GTK の layer shell で検索・ショートカット・確認・通知を表示する。同じプロセスが Waybar、クリップボード監視、壁紙を起動する。Waybar の状態表示は system の各サービスを参照し、通知の未読件数はユーザーの runtime ディレクトリから読む。検索で選んだアプリは UWSM の独立したユニットで起動する。
+desktop-shell は設定と CSS を読み、検索・通知用の GTK レイヤーを用意する。次に Waybar とクリップボード監視（`wl-paste --watch cliphist store`）をこの順で起動する。通知サービスの D-Bus 名の取得を要求し、`NIRI_SOCKET` で Overview のイベント購読を始める。 [desktop-shell の初期化](../../../environments/desktop/modules/desktop-shell/files/ui/app.py#L46-L82)
+
+desktop-shell はセッション中に常駐し、GTK の layer shell で検索・ショートカット・確認・通知を表示する。起動後の `desktop.py` への操作コマンドは、`Gtk.Application` が D-Bus 経由で常駐プロセスへ転送する。Waybar はシステムの各サービスの状態を参照し、通知の未読件数はユーザーの runtime ディレクトリから読む。検索で選んだアプリは UWSM の独立したユニットで起動する。
 
 ## 配置と Overview
 
@@ -20,4 +22,4 @@ scratchpad は専用のアプリ ID で kitty を識別し、名前付き worksp
 
 検索結果は niri のウィンドウ一覧、デスクトップエントリ、cliphist、Web 検索 URL から組み立てる。入力中は取得済みの結果を再利用し、選択確定時に対象のウィンドウやアプリへ移る。入力と検索範囲の扱いは [検索モード](search-modes.md)を参照。
 
-適用時に基本色から desktop-shell UI、kitty、GTK、壁紙、アイコンを `~/.config/moi-desktop/generated/` へ生成する。Waybar は専用のスタイルで同じ生成アイコンを参照する。Fcitx5 のトレイ用アイコンは hicolor にも配置する。
+適用時に基本色からシェルと Waybar のスタイル、両者で使うアイコンを `~/.config/moi-desktop/generated/` へ生成する。同じ処理で Waybar の設定に起動コマンドのパスとバーの初期表示を反映する。

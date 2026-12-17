@@ -6,26 +6,26 @@ Arch Linux 用
 
 ## 導入とログイン
 
-リポジトリのルートで実行する。`niri-greeter` は依存する `desktop-shell` も適用する。
+リポジトリのルートで実行する。`desktop-shell` は検索・通知・Waybar と、その設定に必要なモジュールを導入する。`niri-greeter` はログイン一覧に **Niri (UWSM)** を登録する。
 
 ```sh
-moi -e desktop --source "file://$PWD" plan niri-greeter zen
-moi -e desktop --source "file://$PWD" apply niri-greeter zen
+moi -e desktop --source "file://$PWD" plan desktop-shell niri-greeter zen
+moi -e desktop --source "file://$PWD" apply desktop-shell niri-greeter zen
 ```
 
-greetd と tuigreet のログイン設定は `/etc/greetd/config.toml` で管理する。tuigreet のセッション一覧で **Niri (UWSM)** を選ぶ。TTY から起動する場合は、`desktop-shell` を適用して同じユーザーでログインし、`~/.local/bin/moi-niri-session` を実行する。
+greetd と tuigreet のログイン設定は `/etc/greetd/config.toml` で管理する。tuigreet のセッション一覧で **Niri (UWSM)** を選ぶ。TTY からの起動やセッション基盤だけを導入する場合は [niri セッション](niri-session.md)を参照。
 
 PDF ビューアーの Zathura は、リポジトリのルートで `moi -e desktop --source "file://$PWD" apply zathura` を実行して導入する。PDF の既定アプリとして Zathura のサンドボックス版が登録される。端末から開く場合は `zathura-sandbox ファイル.pdf` を使う。
 
-## 周辺コンポーネント
+## コンポーネント
 
-| 構成 | 役割 |
+| モジュール | 役割 |
 | --- | --- |
-| niri / xwayland-satellite | 横スクロール配置と Overview、X11 アプリの互換性 |
-| UWSM | Wayland セッションと systemd ユーザーサービスの管理 |
-| PipeWire / WirePlumber | 音声と画面共有のメディア処理 |
-| GNOME / GTK の XDG Desktop Portal | 画面共有とファイル選択 |
-| swayidle / swaylock | 5分で画面ロック、10分で消灯。スリープ前にもロックする |
-| keyd / Fcitx5・Mozc | キーの置き換えと日本語入力 |
+| [niri-session](niri-session.md) | niri、UWSM、Portal、壁紙、ロックと消灯 |
+| [desktop-shell](desktop-shell/design.md) | 検索、Overview 補助、通知、Waybar |
+| [kitty](kitty.md) | 端末とスクロールバック |
+| [fcitx5](fcitx5.md) | Fcitx5・Mozc による日本語入力 |
+| [gtk-appearance](gtk-appearance.md) | GTK 3/4 の配色とフォント |
+| [keyd](../../environments/desktop/modules/keyd/files/default.conf) | キーの置き換えと Super 単押し |
 
 UDEV Gothic と Zen の配置先、導入する版、更新方法は [配布物一覧](common.md#配布物と更新)を参照。

@@ -1,4 +1,4 @@
-"""One palette produces all desktop styles and SVG colours."""
+"""Render the shell and Waybar styles, icons, and Waybar configuration."""
 
 import json
 from pathlib import Path
@@ -19,33 +19,23 @@ def palette(source):
     return {**source, "surface": mix(.045), "raised": mix(.085), "border": mix(.12), "muted": mix(.65)}
 
 
-def render(destination, profile_destination=None, root=None):
+def render(destination, root=None):
     """Render derived files only at explicit apply, or into a test directory."""
     root = Path(root) if root is not None else ROOT
     theme = palette(json.loads((root / "config/theme.json").read_text()))
     destination = Path(destination)
     destination.mkdir(parents=True, exist_ok=True)
     settings = json.loads((root / "config/settings.json").read_text())
-    layout = settings["keyboard_layout"]
-    if not re.fullmatch(r"[a-zA-Z0-9_-]+", layout):
-        raise ValueError("keyboard_layout must be a single XKB layout name")
-    profile = (root / "config/fcitx-profile").read_text()
-    profile = profile.replace("=us", "=" + layout).replace("=keyboard-us", "=keyboard-" + layout)
-    write_output(destination / "fcitx-profile", profile)
-    if profile_destination is not None:
-        write_output(profile_destination, profile)
-    templates = ("shell.css", "kitty.conf", "gtk.css", "wallpaper.svg", "waybar.css")
-    for name in templates:
+    for name in ("shell.css", "waybar.css"):
         content = (root / "theme/templates" / name).read_text()
         for key, color in theme.items():
             content = content.replace("{{" + key + "}}", color)
-            content = content.replace("{{" + key + "_hex}}", color[1:])
         content = content.replace("@icons@", (destination.resolve() / "icons").as_uri())
         if "{{" in content:
             raise ValueError("Unresolved theme token in " + name)
         write_output(destination / name, content)
     ET.register_namespace("", "http://www.w3.org/2000/svg")
-    for source in sorted((root / "assets").glob("*/*.svg")):
+    for source in sorted((root / "assets/material").glob("*.svg")):
         svg = ET.fromstring(source.read_text())
         svg.set("fill", theme["warning"] if source.stem == "battery_alert" else theme["foreground"])
         svg.insert(0, ET.Comment("Moi: generated fill colour; original is in assets/" + source.parent.name + "."))

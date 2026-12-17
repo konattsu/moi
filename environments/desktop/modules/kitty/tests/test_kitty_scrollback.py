@@ -9,7 +9,7 @@ import unittest
 @unittest.skipUnless(shutil.which("nvim"), "Neovim is required")
 class KittyScrollbackTests(unittest.TestCase):
     def test_stdin_navigation_search_and_copy(self):
-        config = Path(__file__).resolve().parents[1] / "files/config/kitty-scrollback.lua"
+        config = Path(__file__).resolve().parents[1] / "files/kitty-scrollback.lua"
         checks = r'''
 assert(vim.bo.readonly and not vim.bo.modifiable)
 assert(vim.bo.buftype == "nofile" and not vim.bo.modified)

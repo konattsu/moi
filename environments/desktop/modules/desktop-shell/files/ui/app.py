@@ -1,7 +1,6 @@
 from concurrent.futures import ThreadPoolExecutor
 import json
 import os
-from pathlib import Path
 import signal
 import subprocess
 import sys
@@ -68,12 +67,6 @@ class Desktop(SearchView, ControlsView, Notifications, Gtk.Application):
                               "--style", str(bar_config / "waybar.css"))
         GLib.timeout_add(1000, self.ready_bar)
         self.child("wl-paste", "--watch", "cliphist", "store")
-        wallpaper = self.settings.get("wallpaper")
-        if wallpaper:
-            path = Path(wallpaper).expanduser()
-            path = path if path.is_absolute() else backend.ROOT / path
-            if path.is_file():
-                self.child("swaybg", "-i", str(path), "-m", "fill")
         self.own_notifications()
         self.save_badge()
         self.connect("shutdown", self.shutdown)

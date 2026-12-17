@@ -1,0 +1,54 @@
+#:schema ../../../../schemas/module.schema.json
+name = "niri-session"
+
+[packages]
+pacman = [
+    "niri", "uwsm", "xwayland-satellite", "mate-polkit", "swaybg", "swayidle", "swaylock",
+    "gnome-keyring", "xdg-desktop-portal", "xdg-desktop-portal-gnome", "xdg-desktop-portal-gtk",
+    "librsvg", "wireplumber", "brightnessctl",
+]
+
+[[operations]]
+kind = "file"
+when = { distro = ["arch"] }
+src = "files/swayidle"
+dst = "~/.config/swayidle/config"
+
+[[operations]]
+kind = "file"
+when = { distro = ["arch"] }
+src = "files/wallpaper.svg"
+dst = "~/.config/niri/wallpaper.svg"
+
+[[operations]]
+kind = "block"
+when = { distro = ["arch"] }
+src = "files/zsh-editing.sh"
+dst = "~/.zshrc"
+marker = "moi:desktop:vi"
+
+[[operations]]
+kind = "block"
+when = { distro = ["arch"] }
+src = "files/uwsm-env.sh"
+dst = "~/.config/uwsm/env"
+marker = "moi:desktop:locale"
+
+[[operations]]
+kind = "file"
+when = { distro = ["arch"] }
+src = "files/niri-session.sh"
+dst = "~/.local/bin/moi-niri-session"
+mode = "755"
+
+[[operations]]
+kind = "file"
+when = { distro = ["arch"] }
+src = "files/niri-portals.conf"
+dst = "~/.config/xdg-desktop-portal/niri-portals.conf"
+
+[[operations]]
+kind = "file"
+when = { distro = ["arch"] }
+src = "files/config.kdl"
+dst = "~/.config/niri/config.kdl"

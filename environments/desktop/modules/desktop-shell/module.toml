@@ -1,17 +1,11 @@
 #:schema ../../../../schemas/module.schema.json
 name = "desktop-shell"
-depends_on = ["udev-gothic", "nvim", "keyd"]
+depends_on = ["niri-session", "kitty", "fcitx5", "gtk-appearance", "keyd"]
 
 [packages]
 pacman = [
-    "kitty", "thunar", "waybar", "gtk3", "gtk-layer-shell", "python", "python-gobject",
-    "python-cairo", "wl-clipboard", "cliphist", "wireplumber", "brightnessctl",
-    "networkmanager", "blueman", "pavucontrol", "xdg-utils", "fcitx5", "fcitx5-mozc",
-    "fcitx5-gtk", "fcitx5-qt", "fcitx5-configtool", "mate-polkit", "swaybg",
-    "librsvg", "ttf-ibm-plex", "noto-fonts", "noto-fonts-cjk", "fontconfig", "glib2",
-    "gsettings-desktop-schemas",
-    "niri", "uwsm", "xwayland-satellite", "swayidle", "swaylock", "gnome-keyring",
-    "xdg-desktop-portal", "xdg-desktop-portal-gnome", "xdg-desktop-portal-gtk"
+    "thunar", "waybar", "gtk3", "gtk-layer-shell", "python", "python-gobject", "python-cairo",
+    "wl-clipboard", "cliphist", "networkmanager", "blueman", "pavucontrol", "xdg-utils", "librsvg",
 ]
 
 [[operations]]
@@ -90,12 +84,6 @@ dst = "~/.config/moi-desktop/status.py"
 [[operations]]
 kind = "file"
 when = { distro = ["arch"] }
-src = "files/assets/input/fcitx_mozc_hiragana.svg"
-dst = "~/.config/moi-desktop/assets/input/fcitx_mozc_hiragana.svg"
-
-[[operations]]
-kind = "file"
-when = { distro = ["arch"] }
 src = "files/config/theme.json"
 dst = "~/.config/moi-desktop/config/theme.json"
 
@@ -108,32 +96,8 @@ dst = "~/.config/moi-desktop/config/settings.json"
 [[operations]]
 kind = "file"
 when = { distro = ["arch"] }
-src = "files/config/fcitx-profile"
-dst = "~/.config/moi-desktop/config/fcitx-profile"
-
-[[operations]]
-kind = "file"
-when = { distro = ["arch"] }
 src = "files/theme/templates/shell.css"
 dst = "~/.config/moi-desktop/theme/templates/shell.css"
-
-[[operations]]
-kind = "file"
-when = { distro = ["arch"] }
-src = "files/theme/templates/kitty.conf"
-dst = "~/.config/moi-desktop/theme/templates/kitty.conf"
-
-[[operations]]
-kind = "file"
-when = { distro = ["arch"] }
-src = "files/theme/templates/gtk.css"
-dst = "~/.config/moi-desktop/theme/templates/gtk.css"
-
-[[operations]]
-kind = "file"
-when = { distro = ["arch"] }
-src = "files/theme/templates/wallpaper.svg"
-dst = "~/.config/moi-desktop/theme/templates/wallpaper.svg"
 
 [[operations]]
 kind = "file"
@@ -328,134 +292,9 @@ src = "files/theme/templates/waybar.css"
 dst = "~/.config/moi-desktop/theme/templates/waybar.css"
 
 [[operations]]
-kind = "file"
-when = { distro = ["arch"] }
-src = "files/config/swayidle"
-dst = "~/.config/moi-desktop/config/swayidle"
-
-[[operations]]
 kind = "shell"
 when = { distro = ["arch"] }
-run = 'python3 "$HOME/.config/moi-desktop/backend.py" render "$HOME/.config/moi-desktop/generated" "$HOME/.config/fcitx5/profile"'
-
-[[operations]]
-kind = "shell"
-when = { distro = ["arch"] }
-run = '''
-icon_dir="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor"
-mkdir -p "$icon_dir/scalable/apps"
-for icon in fcitx_mozc fcitx_mozc_hiragana; do
-    for prefix in '' org.fcitx.Fcitx5.; do
-        cp "$HOME/.config/moi-desktop/generated/icons/fcitx_mozc_hiragana.svg" "$icon_dir/scalable/apps/$prefix$icon.svg"
-    done
-done
-gtk-update-icon-cache -f -t "$icon_dir"
-'''
-
-[[operations]]
-kind = "file"
-when = { distro = ["arch"] }
-src = "files/config/kitty.conf"
-dst = "~/.config/kitty/kitty.conf"
-
-[[operations]]
-kind = "file"
-when = { distro = ["arch"] }
-src = "files/config/kitty-scrollback.lua"
-dst = "~/.config/kitty/scrollback.lua"
-
-[[operations]]
-kind = "file"
-when = { distro = ["arch"] }
-src = "files/config/fcitx-config"
-dst = "~/.config/fcitx5/config"
-
-[[operations]]
-kind = "file"
-when = { distro = ["arch"] }
-src = "files/config/mozc.conf"
-dst = "~/.config/fcitx5/conf/mozc.conf"
-
-[[operations]]
-kind = "shell"
-when = { distro = ["arch"] }
-run = '''
-base=/usr/share/fcitx5/themes/default-dark
-theme="${XDG_DATA_HOME:-$HOME/.local/share}/fcitx5/themes/moi-dark"
-install -d "$theme"
-install -m 644 "$base"/*.svg "$theme/"
-sed -e '/^Name\[/d' -e 's/^Name=.*/Name=Moi Dark/' \
-    -e 's/^BorderWidth=2$/BorderWidth=1/' "$base/theme.conf" > "$theme/theme.conf"
-'''
-
-[[operations]]
-kind = "file"
-when = { distro = ["arch"] }
-src = "files/config/fcitx-classicui.conf"
-dst = "~/.config/fcitx5/conf/classicui.conf"
-
-[[operations]]
-kind = "file"
-when = { distro = ["arch"] }
-src = "files/config/gtk-settings.ini"
-dst = "~/.config/gtk-3.0/settings.ini"
-
-[[operations]]
-kind = "file"
-when = { distro = ["arch"] }
-src = "files/config/gtk-settings.ini"
-dst = "~/.config/gtk-4.0/settings.ini"
-
-[[operations]]
-kind = "file"
-when = { distro = ["arch"] }
-src = "files/config/64-moi-japanese.conf"
-dst = "~/.config/fontconfig/conf.d/64-moi-japanese.conf"
-
-[[operations]]
-kind = "shell"
-when = { distro = ["arch"] }
-check = "test \"$(gsettings get org.gnome.desktop.interface color-scheme)\" = \"'prefer-dark'\""
-run = "gsettings set org.gnome.desktop.interface color-scheme prefer-dark"
-
-[[operations]]
-kind = "file"
-when = { distro = ["arch"] }
-src = "files/config/gtk-import.css"
-dst = "~/.config/gtk-3.0/gtk.css"
-
-[[operations]]
-kind = "file"
-when = { distro = ["arch"] }
-src = "files/config/gtk-import.css"
-dst = "~/.config/gtk-4.0/gtk.css"
-
-[[operations]]
-kind = "block"
-when = { distro = ["arch"] }
-src = "files/config/zsh-editing.sh"
-dst = "~/.zshrc"
-marker = "moi:desktop:vi"
-
-[[operations]]
-kind = "block"
-when = { distro = ["arch"] }
-src = "files/config/uwsm-env.sh"
-dst = "~/.config/uwsm/env"
-marker = "moi:desktop:input"
-
-[[operations]]
-kind = "file"
-when = { distro = ["arch"] }
-src = "files/config/niri-session.sh"
-dst = "~/.local/bin/moi-niri-session"
-mode = "755"
-
-[[operations]]
-kind = "file"
-when = { distro = ["arch"] }
-src = "files/config/niri-portals.conf"
-dst = "~/.config/xdg-desktop-portal/niri-portals.conf"
+run = 'python3 "$HOME/.config/moi-desktop/backend.py" render "$HOME/.config/moi-desktop/generated"'
 
 [[operations]]
 kind = "file"
@@ -473,4 +312,4 @@ dst = "~/.config/niri/moi-touchpad.kdl"
 kind = "file"
 when = { distro = ["arch"] }
 src = "files/config/niri.kdl"
-dst = "~/.config/niri/config.kdl"
+dst = "~/.config/niri/moi-desktop-shell.kdl"

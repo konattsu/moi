@@ -189,12 +189,12 @@ def write_output(path, content):
         Path(temporary.name).replace(path)
 
 
-def render(destination, profile_destination=None):
+def render(destination):
     from render_theme import render as render_theme
-    render_theme(destination, profile_destination, ROOT)
+    render_theme(destination, ROOT)
 
 
 if __name__ == "__main__":
-    if len(sys.argv) not in (3, 4) or sys.argv[1] != "render":
-        raise SystemExit("Usage: backend.py render OUTPUT_DIRECTORY [FCITX_PROFILE]")
-    render(*sys.argv[2:])
+    if len(sys.argv) != 3 or sys.argv[1] != "render":
+        raise SystemExit("Usage: backend.py render OUTPUT_DIRECTORY")
+    render(sys.argv[2])

@@ -1,0 +1,1 @@
+export LC_MESSAGES=C.UTF-8

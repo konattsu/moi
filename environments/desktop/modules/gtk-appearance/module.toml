@@ -1,0 +1,45 @@
+#:schema ../../../../schemas/module.schema.json
+name = "gtk-appearance"
+depends_on = ["udev-gothic"]
+
+[packages]
+pacman = [
+    "gtk3", "gtk4", "ttf-ibm-plex", "noto-fonts", "noto-fonts-cjk",
+    "fontconfig", "glib2", "gsettings-desktop-schemas",
+]
+
+[[operations]]
+kind = "file"
+when = { distro = ["arch"] }
+src = "files/settings.ini"
+dst = "~/.config/gtk-3.0/settings.ini"
+
+[[operations]]
+kind = "file"
+when = { distro = ["arch"] }
+src = "files/settings.ini"
+dst = "~/.config/gtk-4.0/settings.ini"
+
+[[operations]]
+kind = "file"
+when = { distro = ["arch"] }
+src = "files/64-moi-japanese.conf"
+dst = "~/.config/fontconfig/conf.d/64-moi-japanese.conf"
+
+[[operations]]
+kind = "shell"
+when = { distro = ["arch"] }
+check = "test \"$(gsettings get org.gnome.desktop.interface color-scheme)\" = \"'prefer-dark'\""
+run = "gsettings set org.gnome.desktop.interface color-scheme prefer-dark"
+
+[[operations]]
+kind = "file"
+when = { distro = ["arch"] }
+src = "files/gtk.css"
+dst = "~/.config/gtk-3.0/gtk.css"
+
+[[operations]]
+kind = "file"
+when = { distro = ["arch"] }
+src = "files/gtk.css"
+dst = "~/.config/gtk-4.0/gtk.css"

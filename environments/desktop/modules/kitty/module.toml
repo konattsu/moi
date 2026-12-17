@@ -1,0 +1,26 @@
+#:schema ../../../../schemas/module.schema.json
+name = "kitty"
+depends_on = ["nvim", "udev-gothic"]
+
+[packages]
+pacman = [
+    "kitty",
+]
+
+[[operations]]
+kind = "file"
+when = { distro = ["arch"] }
+src = "files/kitty.conf"
+dst = "~/.config/kitty/kitty.conf"
+
+[[operations]]
+kind = "file"
+when = { distro = ["arch"] }
+src = "files/colors.conf"
+dst = "~/.config/kitty/colors.conf"
+
+[[operations]]
+kind = "file"
+when = { distro = ["arch"] }
+src = "files/kitty-scrollback.lua"
+dst = "~/.config/kitty/scrollback.lua"

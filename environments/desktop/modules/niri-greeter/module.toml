@@ -1,6 +1,6 @@
 #:schema ../../../../schemas/module.schema.json
 name = "niri-greeter"
-depends_on = ["desktop-shell"]
+depends_on = ["niri-session"]
 
 [[operations]]
 kind = "shell"

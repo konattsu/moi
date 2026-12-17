@@ -1,0 +1,9 @@
+environment {
+    GTK_IM_MODULE null
+    QT_IM_MODULE "fcitx"
+    XMODIFIERS "@im=fcitx"
+}
+
+binds {
+    Menu { spawn "fcitx5-remote" "-t"; }
+}

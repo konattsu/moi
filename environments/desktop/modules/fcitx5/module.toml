@@ -1,0 +1,72 @@
+#:schema ../../../../schemas/module.schema.json
+name = "fcitx5"
+
+[packages]
+pacman = [
+    "fcitx5", "fcitx5-mozc", "fcitx5-gtk", "fcitx5-qt", "fcitx5-configtool",
+    "gtk-update-icon-cache", "noto-fonts-cjk",
+]
+
+[[operations]]
+kind = "file"
+when = { distro = ["arch"] }
+src = "files/profile"
+dst = "~/.config/fcitx5/profile"
+
+[[operations]]
+kind = "file"
+when = { distro = ["arch"] }
+src = "files/config"
+dst = "~/.config/fcitx5/config"
+
+[[operations]]
+kind = "file"
+when = { distro = ["arch"] }
+src = "files/mozc.conf"
+dst = "~/.config/fcitx5/conf/mozc.conf"
+
+[[operations]]
+kind = "shell"
+when = { distro = ["arch"] }
+run = '''
+base=/usr/share/fcitx5/themes/default-dark
+theme="${XDG_DATA_HOME:-$HOME/.local/share}/fcitx5/themes/moi-dark"
+install -d "$theme"
+install -m 644 "$base"/*.svg "$theme/"
+sed -e '/^Name\[/d' -e 's/^Name=.*/Name=Moi Dark/' \
+    -e 's/^BorderWidth=2$/BorderWidth=1/' "$base/theme.conf" > "$theme/theme.conf"
+'''
+
+[[operations]]
+kind = "file"
+when = { distro = ["arch"] }
+src = "files/classicui.conf"
+dst = "~/.config/fcitx5/conf/classicui.conf"
+
+[[operations]]
+kind = "shell"
+when = { distro = ["arch"] }
+run = '''
+set -eu
+icon_dir="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor"
+mkdir -p "$icon_dir/scalable/apps"
+for icon in fcitx_mozc fcitx_mozc_hiragana; do
+    for prefix in '' org.fcitx.Fcitx5.; do
+        install -m 644 files/fcitx_mozc_hiragana.svg "$icon_dir/scalable/apps/$prefix$icon.svg"
+    done
+done
+gtk-update-icon-cache -f -t "$icon_dir"
+'''
+
+[[operations]]
+kind = "block"
+when = { distro = ["arch"] }
+src = "files/uwsm-env.sh"
+dst = "~/.config/uwsm/env"
+marker = "moi:desktop:input"
+
+[[operations]]
+kind = "file"
+when = { distro = ["arch"] }
+src = "files/niri.kdl"
+dst = "~/.config/niri/moi-fcitx5.kdl"

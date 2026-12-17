@@ -187,11 +187,10 @@ class RenderTests(unittest.TestCase):
             self.assertTrue((Path(output) / "icons/battery_full.svg").is_file())
             self.assertTrue((Path(output) / "icons/apps.svg").is_file())
             self.assertTrue((Path(output) / "icons/filter_none.svg").is_file())
-            self.assertIn("あ", (Path(output) / "icons/fcitx_mozc_hiragana.svg").read_text())
+            self.assertTrue((Path(output) / "shell.css").is_file())
             bar = json.loads((Path(output) / "waybar.json").read_text())
             self.assertIn("niri/workspaces", bar["modules-left"])
             self.assertIn("file://", (Path(output) / "waybar.css").read_text())
-            self.assertIn("keyboard-jp", (Path(output) / "fcitx-profile").read_text())
             before = {p.name: p.stat().st_mtime_ns for p in files}
             backend.render(output)
             for path in files:
