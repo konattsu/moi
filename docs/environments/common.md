@@ -24,7 +24,7 @@ LazyGit は各ディストリビューションのパッケージで導入し、
 
 ## 依存
 
-- node module が nvm・Node と PATH を提供する。npm を使う module は node に依存する。
+- node module が nvm・Node と PATH を提供する。Zsh は親シェルで選択済みの Node を優先し、既定版の解決結果は nvm の alias やインストール済みの版が変わるまで再利用する。npm を使う module は node に依存する。
 - fd module が Debian の fdfind → fd リンクを管理する。Neovim と Yazi はこれに依存する。
 - win32yank は WSL の x86_64 で導入する。
 - 追加リポジトリが必要な package は、登録から導入まで shell に記述する。
